@@ -1,6 +1,6 @@
 import type { JSX } from 'preact'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
-import { charactersOf, OP, type View } from '../shared/protocol.ts'
+import { charactersOf, DRAWER_IDLE_MS, OP, type View } from '../shared/protocol.ts'
 import { Board } from './board.tsx'
 import { ChatLog, GuessBox } from './chat.tsx'
 import { Dialog, PlayerDialog, SettingsDialog } from './dialog.tsx'
@@ -15,6 +15,8 @@ import { play } from './sound.ts'
 import { preferences } from './storage.ts'
 import { draft, stepSize, swapColors, tool } from './tools.ts'
 import { Toolbar } from './toolbar.tsx'
+
+const BLANK_AFTER_MS = 6000
 
 export function RoomPage({ code }: { code: string }): JSX.Element {
   const connection = useMemo(() => new Connection(code), [code])
@@ -88,6 +90,8 @@ function Game({ connection, view }: { connection: Connection; view: View }): JSX
         <div class="paper">
           <Board connection={connection} canDraw={canDraw} />
           <Overlay connection={connection} view={view} />
+          {canDraw && view.isPublic && <IdleWarning connection={connection} view={view} />}
+          {view.phase === 'drawing' && !isDrawer && <BlankPaper key={view.turn} connection={connection} view={view} />}
           {!connection.online.value && <p class="reconnecting" role="status">Reconnecting. Your seat is safe</p>}
         </div>
       </section>
@@ -143,6 +147,7 @@ function Clock({ connection, view }: { connection: Connection; view: View }): JS
   useEffect(() => {
     if (isLate && seconds > 0) play('tick')
   }, [seconds, isLate])
+  if (view.phase === 'lobby') return <div class="clock-area" />
   return (
     <div class="clock-area">
       <div class={isLate ? 'clock late' : 'clock'}>
@@ -158,7 +163,36 @@ function Clock({ connection, view }: { connection: Connection; view: View }): JS
   )
 }
 
+/** Strangers do not wait for a drawer who is not there, but nobody loses a turn without being told. */
+function IdleWarning({ connection, view }: { connection: Connection; view: View }): JSX.Element | null {
+  const [left, setLeft] = useState(Infinity)
+  useEffect(() => {
+    const timer = setInterval(() => {
+      const passed = view.totalMs - (connection.deadline.value - performance.now())
+      const limit = Math.min(DRAWER_IDLE_MS, view.totalMs / 2)
+      setLeft(connection.actions.length > 0 ? Infinity : Math.max(1, Math.ceil((limit - passed) / 1000)))
+    }, 250)
+    return () => clearInterval(timer)
+  }, [connection, view.turn, view.totalMs])
+  return left > 15 ? null : <p class="idle-warning" role="alert">Draw something! Your turn is skipped in {left} s</p>
+}
+
+/** An empty paper looks like a broken game, so it says who everyone is waiting for. */
+function BlankPaper({ connection, view }: { connection: Connection; view: View }): JSX.Element | null {
+  const [isBlank, setBlank] = useState(false)
+  useEffect(() => {
+    const timer = setInterval(() => {
+      const passed = view.totalMs - (connection.deadline.value - performance.now())
+      setBlank(passed > BLANK_AFTER_MS && connection.actions.length === 0)
+    }, 250)
+    return () => clearInterval(timer)
+  }, [connection, view.totalMs])
+  const drawer = view.players.find((p) => p.id === view.drawerId)
+  return isBlank && drawer ? <p class="blank-paper">{drawer.online ? `${drawer.name} hasn't drawn anything yet` : `${drawer.name} lost connection`}</p> : null
+}
+
 function Word({ view }: { view: View }): JSX.Element {
+  if (view.phase === 'reveal' && view.word) return <div class="word"><small>The word was</small><b>{view.word.replace('+', ' + ')}</b></div>
   if (view.phase !== 'drawing') return <div class="word idle">{view.phase === 'choosing' ? 'Get ready' : `Room ${view.code}`}</div>
   if (view.word) {
     return <div class="word"><small>{view.drawerId === view.me ? 'Draw this' : 'You got it'}</small><b>{view.word.replace('+', ' + ')}</b></div>

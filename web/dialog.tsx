@@ -68,6 +68,7 @@ export function SettingsDialog({ connection, view, onClose }: { connection: Conn
       </label>
       <label class="option"><span>Messages over the drawing while typing</span><input type="checkbox" checked={chatOverDrawing} onChange={(e) => setPreferences({ chatOverDrawing: e.currentTarget.checked })} /></label>
       <label class="option"><span>Press a pen harder for a thicker line</span><input type="checkbox" checked={pressure} onChange={(e) => setPreferences({ pressure: e.currentTarget.checked })} /></label>
+      <div class="with-keyboard">
       <h3>Keys while drawing <button class="small" onClick={() => setPreferences({ keys: DEFAULT_KEYS })}>Reset</button></h3>
       <ul class="keys">
         {(Object.keys(KEY_ACTIONS) as KeyAction[]).map((action) => (
@@ -80,6 +81,7 @@ export function SettingsDialog({ connection, view, onClose }: { connection: Conn
         ))}
       </ul>
       <p class="note">Ctrl or ⌘ + Z also undoes, with Shift it redoes. Hold Shift for a straight line. When guessing, just start typing.</p>
+      </div>
     </Dialog>
   )
 }
@@ -98,6 +100,7 @@ export function PlayerDialog({ connection, view, player, isMuted, onMute, onClos
 }): JSX.Element {
   const [isReporting, setReporting] = useState(false)
   const isHost = view.hostId === view.me
+  const canVote = view.votes[player.id] ? 'You voted to kick' : view.players.filter((p) => p.online).length < 3 ? 'Kick votes need three players' : true
   const kick = (ban: boolean): void => {
     connection.send({ t: 'kick', id: player.id, ban })
     onClose()
@@ -124,7 +127,9 @@ export function PlayerDialog({ connection, view, player, isMuted, onMute, onClos
             {isHost && player.online && <button onClick={() => { connection.send({ t: 'host', id: player.id }); onClose() }}>Make host</button>}
             {isHost && <button onClick={() => kick(false)}>Kick</button>}
             {isHost && <button onClick={() => kick(true)}>Ban from this room</button>}
-            {!isHost && <button onClick={() => kick(false)}>Vote to kick</button>}
+            {!isHost && (
+              <button disabled={canVote !== true} onClick={() => kick(false)}>{canVote === true ? 'Vote to kick' : canVote}</button>
+            )}
             <button onClick={() => setReporting(true)}>Report</button>
           </>
         )}

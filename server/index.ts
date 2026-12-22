@@ -137,7 +137,7 @@ function connected(ws: WebSocket, ip: string): void {
   let hasLeft = false
   const messages = new TokenBucket(80, 60)
   // Faster than people type, too slow for a script that tries every word.
-  const chats = new TokenBucket(8, 1.5)
+  const chats = new TokenBucket(6, 1)
 
   const player: Player = {
     send(message: ServerMessage): void {

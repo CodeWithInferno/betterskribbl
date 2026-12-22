@@ -2,7 +2,7 @@ import type { JSX } from 'preact'
 import { useEffect, useState } from 'preact/hooks'
 import type { View } from '../shared/protocol.ts'
 import { AvatarFace } from './avatar.tsx'
-import { Doodle } from './icons.tsx'
+import { Doodle, Icon } from './icons.tsx'
 import type { Connection } from './net.ts'
 import { preferences } from './storage.ts'
 import { mask } from './swears.ts'
@@ -20,9 +20,13 @@ export function Players({ connection, view, muted, onPick }: {
   useEffect(() => {
     if (!last?.from || muted.has(last.from)) return
     setBubble({ from: last.from, text: last.text })
+  }, [last?.id])
+  // On its own: a line without a bubble ("Ana joined") must not stop the clock of the one showing.
+  useEffect(() => {
+    if (!bubble) return
     const timer = setTimeout(() => setBubble(null), BUBBLE_MS)
     return () => clearTimeout(timer)
-  }, [last?.id])
+  }, [bubble])
 
   const ranked = [...view.players].sort((a, b) => b.score - a.score)
   const show = preferences.value.hideSwears ? mask : (text: string) => text
@@ -31,7 +35,7 @@ export function Players({ connection, view, muted, onPick }: {
     <ul class="players">
       {(isPlaying ? ranked : view.players).map((player) => {
         const isMe = player.id === view.me
-        const state = [player.guessed && 'guessed', !player.online && 'away', isMe && 'me'].filter(Boolean).join(' ')
+        const state = [player.guessed && 'guessed', !player.online && 'away', isMe && 'me', player.id === view.drawerId && 'drawer'].filter(Boolean).join(' ')
         const isLeading = isPlaying && player.score > 0 && player.score === ranked[0]!.score
         const place = ranked.findIndex((p) => p.score === player.score) + 1
         return (
@@ -41,9 +45,10 @@ export function Players({ connection, view, muted, onPick }: {
               <span class="who">
                 <b>{show(player.name)}{isMe && <span class="you"> (you)</span>}</b>
                 <small>
-                  {!player.online ? 'away' : isPlaying ? `${player.score} points` : player.id === view.hostId ? 'host' : 'ready'}
+                  {!player.online ? 'away' : isPlaying ? <>{player.score}<span class="unit"> points</span></> : player.id === view.hostId ? 'host' : 'ready'}
                 </small>
               </span>
+              {muted.has(player.id) && <span class="muted" title="Muted"><Icon name="mute" /></span>}
               <span class="face">
                 <AvatarFace avatar={player.avatar} />
                 {isLeading && <Doodle name="crown" />}

@@ -7,7 +7,7 @@ import {
   applyOp, OP, type Action, type ChatLine, type ClientMessage, type JoinRefusal, type Op,
   type ServerMessage, type View,
 } from '../shared/protocol.ts'
-import { forgetSeat, preferences, readSeat, roomLeft, saveSeat } from './storage.ts'
+import { forgetSeat, keepDrawings, preferences, readDrawings, readSeat, roomLeft, saveSeat } from './storage.ts'
 
 const PONG_WAIT_MS = 2500
 const FLUSH_MS = 30
@@ -57,6 +57,7 @@ export class Connection {
 
   constructor(code: string) {
     this.code = code
+    this.drawings.value = readDrawings(code)
     document.addEventListener('visibilitychange', this.wake)
     window.addEventListener('pageshow', this.wake)
     window.addEventListener('focus', this.wake)
@@ -289,6 +290,7 @@ export class Connection {
     if (this.drawings.value.some((d) => d.turn === turn)) return
     const artist = view.players.find((p) => p.id === view.drawerId)?.name ?? ''
     this.drawings.value = [...this.drawings.value, { turn, word, artist, actions: this.actions.slice() }].slice(-DRAWINGS_KEPT)
+    keepDrawings(this.code, this.drawings.value)
   }
 
   private restore(message: Extract<ServerMessage, { t: 'state' }>): void {

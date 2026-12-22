@@ -16,6 +16,10 @@ const COLORS = new Uint32Array(
 const CHECKPOINT_EVERY = 10
 const CHECKPOINTS_KEPT = 5
 
+/** Turning by more than about 70 degrees. */
+const isCorner = (ax: number, ay: number, bx: number, by: number): boolean =>
+  ax * bx + ay * by < 0.35 * Math.sqrt((ax * ax + ay * ay) * (bx * bx + by * by))
+
 export class Raster {
   private readonly pixels = new Uint8Array(WIDTH * HEIGHT)
   private readonly context: CanvasRenderingContext2D
@@ -93,7 +97,8 @@ export class Raster {
     }
   }
 
-  /** Curves through the middle of each pair of points, so a fast finger still gives a round line. */
+  /** Curves through the middle of each pair of points, so a fast finger still gives a round line.
+   * A sharp turn stays sharp: cutting it would open a closed shape, and a fill would leak out. */
   private paintStroke({ points, widths, color, size, done }: Stroke): void {
     const radiusAt = (i: number): number => (widths?.[i] ?? size) / 2
     const count = points.length / 2
@@ -104,7 +109,11 @@ export class Raster {
       else if (i === 1) this.line(x(0), y(0), (x(0) + x(1)) / 2, (y(0) + y(1)) / 2, radiusAt(1), color)
       else {
         const [cx, cy] = [x(i - 1), y(i - 1)]
-        this.curve((x(i - 2) + cx) / 2, (y(i - 2) + cy) / 2, cx, cy, (cx + x(i)) / 2, (cy + y(i)) / 2, radiusAt(i), color)
+        const [ax, ay, bx, by] = [(x(i - 2) + cx) / 2, (y(i - 2) + cy) / 2, (cx + x(i)) / 2, (cy + y(i)) / 2]
+        if (isCorner(cx - ax, cy - ay, bx - cx, by - cy)) {
+          this.line(ax, ay, cx, cy, radiusAt(i), color)
+          this.line(cx, cy, bx, by, radiusAt(i), color)
+        } else this.curve(ax, ay, cx, cy, bx, by, radiusAt(i), color)
       }
     }
     this.painted = Math.max(this.painted, count)

@@ -60,6 +60,8 @@ export const SETTING_CHOICES = {
 export const MAX_CUSTOM_WORDS_LENGTH = 20_000
 export const MIN_CUSTOM_ONLY_WORDS = 10
 export const MAX_WORD_LENGTH = 32
+/** Public rooms: a drawer who has drawn nothing by now is skipped. */
+export const DRAWER_IDLE_MS = 25_000
 
 export const DEFAULT_SETTINGS: Settings = {
   language: 'en', mode: 'normal', maxPlayers: 8, drawSeconds: 80, rounds: 3,
@@ -116,6 +118,8 @@ export type View = {
   choices: string[] | null
   turnEnd: TurnEnd | null
   reacted: boolean
+  /** Players with an open vote to kick them, and whether I have voted already. */
+  votes: Record<string, boolean>
   players: PlayerView[]
 }
 

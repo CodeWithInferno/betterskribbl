@@ -7,7 +7,7 @@
  */
 import { createHash, randomBytes, randomInt } from 'node:crypto'
 import {
-  applyOp, AVATAR_PARTS, charactersOf, DEFAULT_SETTINGS, LANGUAGES, MAX_CUSTOM_WORDS_LENGTH,
+  applyOp, AVATAR_PARTS, charactersOf, DEFAULT_SETTINGS, DRAWER_IDLE_MS, LANGUAGES, MAX_CUSTOM_WORDS_LENGTH,
   MIN_CUSTOM_ONLY_WORDS, MODES, OP, parseCustomWords, SETTING_CHOICES,
 } from '../shared/protocol.ts'
 import type {
@@ -26,8 +26,6 @@ const PAUSE_MS = 120 * SECOND
 const DRAWER_AWAY_MS = 20 * SECOND
 /** A guesser offline longer than this no longer holds up "everyone guessed it". */
 const GUESSER_AWAY_MS = 10 * SECOND
-/** Public rooms: a drawer who has drawn nothing by now is not going to. */
-const DRAWER_IDLE_MS = 25 * SECOND
 const VOTE_MS = 90 * SECOND
 /** An address can be a whole school, so strangers' votes do not shut it out for long. */
 const VOTED_OUT_MS = 15 * 60 * SECOND
@@ -448,12 +446,17 @@ export class Room {
     return true
   }
 
+  private openVotes(targetId: string, now: number): { from: string; at: number }[] {
+    return (this.state.votes[targetId] ?? []).filter((v) => now - v.at < VOTE_MS && this.players.has(v.from))
+  }
+
   private kick(from: Seat, targetId: string, ban: boolean, isHost: boolean, now: number): void {
     const s = this.state
     const target = this.seat(targetId)
     if (!target || target === from) return
     if (!isHost) {
-      const votes = (s.votes[targetId] ?? []).filter((v) => now - v.at < VOTE_MS && this.players.has(v.from))
+      if (this.players.size < 3) return this.tell(from, 'info', 'A vote needs at least three players. You can mute them instead')
+      const votes = this.openVotes(targetId, now)
       if (votes.some((v) => v.from === from.id)) return
       votes.push({ from: from.id, at: now })
       s.votes[targetId] = votes
@@ -462,6 +465,7 @@ export class Room {
       const needed = Math.max(2, Math.floor(voters / 2) + 1)
       const text = `${from.name} votes to kick ${target.name} (${count}/${needed})`
       this.addLine({ kind: 'info', from: null, name: '', text, inside: false, ...(count < needed && { vote: targetId }) }, 'all')
+      this.touch()
       if (count < needed) return
     }
     if (ban || !isHost) s.bans.push({ tokenHash: target.tokenHash, ipHash: target.ipHash, until: isHost ? null : now + VOTED_OUT_MS })
@@ -505,6 +509,11 @@ export class Room {
     }
     this.lastTick = now
 
+    // Everyone else left for good, so there is nobody to wait for.
+    if (s.seats.length < 2 && s.phase !== 'lobby' && s.phase !== 'podium') {
+      this.say('info', 'Everyone else left')
+      return this.backToLobby(now)
+    }
     if (s.phase === 'choosing' || s.phase === 'drawing') {
       const drawer = this.seat(s.drawerId)
       if (!drawer || (drawer.awaySince !== null && now - drawer.awaySince > DRAWER_AWAY_MS)) return this.drawerGone(now)
@@ -653,6 +662,8 @@ export class Room {
     }
     for (const seat of s.seats) seat.score += seat.gained
     s.turnEnd = why
+    if (why === 'idle') this.say('info', `${drawer?.name ?? ''} drew nothing, so the turn was skipped`)
+    if (why === 'skipped') this.say('info', 'The host skipped this turn')
     this.say('word', `The word was '${s.word.replace('+', ' + ')}'`)
     this.enter('reveal', REVEAL_MS, now)
   }
@@ -721,6 +732,10 @@ export class Room {
       hint: s.word && s.settings.mode !== 'hidden' ? hint : null,
       choices: s.phase === 'choosing' && seat.id === s.drawerId ? s.choices : null,
       turnEnd: s.turnEnd, reacted: seat.reacted,
+      votes: Object.fromEntries(s.seats.flatMap((x) => {
+        const votes = this.openVotes(x.id, now)
+        return votes.length > 0 ? [[x.id, votes.some((v) => v.from === seat.id)]] : []
+      })),
       players: s.seats.map((x) => ({
         id: x.id, name: x.name, avatar: x.avatar, score: x.score, gained: x.gained,
         guessed: x.guessed, online: this.players.has(x.id),

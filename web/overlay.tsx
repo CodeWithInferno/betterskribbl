@@ -174,6 +174,7 @@ function Reveal({ connection, view }: Props): JSX.Element {
 
 function Podium({ connection, view }: Props): JSX.Element {
   const ranked = [...view.players].sort((a, b) => b.score - a.score)
+  const me = ranked.findIndex((p) => p.id === view.me)
   return (
     <div class="overlay">
       <h2>{ranked[0]?.name} wins!</h2>
@@ -187,6 +188,7 @@ function Podium({ connection, view }: Props): JSX.Element {
           </li>
         ))}
       </ol>
+      {me > 2 && <p>You came #{ranked.findIndex((p) => p.score === ranked[me]!.score) + 1} with {ranked[me]!.score} points</p>}
       <GalleryButton connection={connection} />
     </div>
   )

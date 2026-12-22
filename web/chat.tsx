@@ -16,7 +16,7 @@ export function ChatLog({ connection, muted }: { connection: Connection; muted: 
   const view = connection.view.value
   const show = preferences.value.hideSwears ? mask : (text: string) => text
   // Only the newest message about a vote carries the button.
-  const openVotes = new Map(lines.flatMap((line) => (line.vote ? [[line.vote, line.id] as const] : [])))
+  const newestVote = new Map(lines.flatMap((line) => (line.vote ? [[line.vote, line.id] as const] : [])))
   // Follow new messages, unless the player scrolled up to read.
   const follow = (): void => {
     // The size watcher may still report once after leaving the room.
@@ -43,7 +43,7 @@ export function ChatLog({ connection, muted }: { connection: Connection; muted: 
       {lines.map((line) => (
         <p key={line.id} class={`${line.kind}${line.inside ? ' inside' : ''}`}>
           {line.from && <b>{show(line.name)}</b>} {show(line.text)}
-          {line.vote && line.vote !== view?.me && line.id === openVotes.get(line.vote) && view?.players.some((p) => p.id === line.vote) && (
+          {line.vote && line.vote !== view?.me && line.id === newestVote.get(line.vote) && view?.votes[line.vote] === false && (
             <button class="vote" onClick={() => connection.send({ t: 'kick', id: line.vote!, ban: false })}>Vote too</button>
           )}
         </p>
@@ -94,7 +94,7 @@ export function GuessBox({ connection, view }: { connection: Connection; view: V
         id="guess"
         ref={input}
         type="text"
-        placeholder={isGuessing ? 'Type your guess' : 'Say something'}
+        placeholder={isGuessing ? 'Your guess' : 'Chat'}
         aria-label={isGuessing ? 'Your guess' : 'Chat message'}
         maxLength={100}
         enterkeyhint="send"

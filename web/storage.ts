@@ -1,4 +1,5 @@
 import { signal } from '@preact/signals'
+import type { Drawing } from './net.ts'
 import { AVATAR_PARTS, type Avatar, type Language, type Settings } from '../shared/protocol.ts'
 
 export const KEY_ACTIONS = {
@@ -92,6 +93,27 @@ export function saveSeat(code: string, seat: string): void {
     localStorage.setItem('rooms', JSON.stringify(recent.slice(0, 10)))
   } catch {
     // Nothing to tidy.
+  }
+}
+
+/** The gallery survives a refresh. Storage is small: when it is full, the oldest drawings go first. */
+export function keepDrawings(code: string, drawings: readonly Drawing[]): void {
+  for (let list = drawings; list.length > 0; list = list.slice(Math.ceil(list.length / 4))) {
+    try {
+      sessionStorage.setItem('drawings', JSON.stringify({ code, list }))
+      return
+    } catch {
+      // Too big, or no storage at all.
+    }
+  }
+}
+
+export function readDrawings(code: string): Drawing[] {
+  try {
+    const saved = JSON.parse(read(() => sessionStorage, 'drawings') ?? '{}') as { code?: string; list?: Drawing[] }
+    return saved.code === code && saved.list ? saved.list : []
+  } catch {
+    return []
   }
 }
 

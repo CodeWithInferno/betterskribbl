@@ -133,7 +133,8 @@ input[type='checkbox'] { width: 24px; height: 24px; accent-color: var(--second);
 .players .me.guessed b { color: #0b3f7c; }
 .who { min-width: 0; flex: 1; line-height: 1.2; text-align: center; }
 .who b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.who small { font-size: 13px; font-variant-numeric: tabular-nums; }
+/* One line, whatever the score: the word "points" goes first when there is no room. */
+.who small { white-space: nowrap; font-size: 13px; font-variant-numeric: tabular-nums; }
 .face { position: relative; width: 44px; flex: none; align-self: flex-end; }
 .doodle { position: absolute; }
 .doodle.crown { width: 24px; left: -9px; top: -4px; transform: rotate(-18deg); }
@@ -310,7 +311,7 @@ dialog .small { min-height: 44px; font-size: 14px; }
 @media (max-aspect-ratio: 1/1) and (min-width: 600px) { .room { --side: 0; grid-template-columns: 240px minmax(0, 1fr); } .players .place { font-size: 16px; } .face { width: 42px; } fieldset label, fieldset label:first-child { grid-template-columns: 1fr 118px; font-size: 16px; } }
 @media (max-width: 350px) { fieldset { grid-template-columns: minmax(0, 1fr); } fieldset label:not(.wide), fieldset label:first-child { grid-template-columns: minmax(0, 1fr) 130px; }  .card, .join-code { padding: 10px; } .name-row { grid-template-columns: minmax(0, 1fr) 108px; } .top-buttons button { width: 40px; } .top .clock-area b span { display: none; } .tools .size-1, .tools .size-4 { display: none; } }
 /* Tall phones have the height for colours a thumb can hit. */
-@media (max-aspect-ratio: 1/1) and (max-width: 599px) and (min-height: 700px) { .room .palette { grid-template-columns: repeat(7, 1fr); } .room .palette button { height: 34px; } }
+@media (max-aspect-ratio: 1/1) and (max-width: 599px) and (min-height: 650px) { .room .palette { grid-template-columns: repeat(7, 1fr); } .room .palette button { height: 34px; } }
 
 /* ---------- phones on their side ---------- */
 @media (max-height: 520px) and (min-aspect-ratio: 1/1) {
@@ -363,6 +364,44 @@ dialog:has(.gallery) { width: min(860px, calc(100vw - 20px)); text-align: left; 
 .vote::after { content: ''; position: absolute; inset: -6px 0; }
 /* Ten tools: two rows where a phone lies on its side, fewer sizes where it stands. */
 @media (max-width: 599px) and (max-aspect-ratio: 1/1) { .tools .size-4 { display: none; } }
-@media (max-width: 350px) { .tools .redo { display: none; } }
 @media (max-height: 520px) and (min-aspect-ratio: 1/1) { .tools { display: grid; grid-template-columns: repeat(5, 1fr); } .tools button { width: 100%; } .tools .size-1, .tools .size-4 { display: grid; } }
 @media (max-height: 365px) and (min-aspect-ratio: 1/1) { .tools { grid-template-columns: repeat(7, 1fr); } .tools .size-1, .tools .size-4, .tools .redo { display: none; } }
+
+/* ---------- found by players ---------- */
+.muted { flex: none; color: var(--bad); }
+.muted .icon { width: 18px; height: 18px; }
+.idle-warning { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); width: max-content; max-width: 94%; padding: 6px 14px; border: 3px solid var(--ink); border-radius: var(--wobble); background: var(--pick); font-weight: 800; text-align: center; pointer-events: none; }
+@media (max-width: 1280px) { .you { display: none; } }
+@media (max-width: 420px) { .unit { display: none; } }
+@media (hover: none) { .with-keyboard { display: none; } }
+/* The name and the look get their own corners on the narrowest phones. */
+@media (max-width: 420px) { .avatar-editor { padding-right: 44px; gap: 4px; } .avatar-editor .avatar { width: 116px; } .arrows button { width: 52px; } .dice { right: 0; } }
+/* Everyone's points fit without scrolling: two columns, and tighter on phones. */
+@media (max-width: 599px) { .gains { grid-template-columns: 1fr 1fr; gap: 0 16px; font-size: 14px; line-height: 1.3; } .phase-reveal .overlay { gap: 4px; } }
+/* Phones on their side: who draws and me first, guesses visible while I draw, a start page without scrolling. */
+.blank-paper { position: absolute; left: 50%; top: 45%; transform: translateX(-50%); width: max-content; max-width: 90%; color: #6b7080; font-weight: 800; text-align: center; pointer-events: none; }
+@media (max-height: 520px) and (min-aspect-ratio: 1/1) {
+  .players .drawer { order: -2; }
+  .players .me { order: -1; }
+  .players .place { display: inline; min-width: 0; font-size: 12px; }
+  .can-draw .chat-log { display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; position: fixed; z-index: 2; left: calc(18px + env(safe-area-inset-left)); top: 16px; max-width: 45%; max-height: 50px; overflow: hidden; pointer-events: none; font-size: 13px; }
+  .can-draw.no-chat-over .chat-log { display: none; }
+  .can-draw .chat-log p { flex: none; margin-top: 2px; padding: 1px 8px; border-radius: 8px; background: rgb(255 255 255 / 0.88); box-shadow: 0 0 0 1px rgb(0 0 0 / 0.25); }
+  .home { gap: 10px; padding-top: 10px; }
+  .home > .logo { max-width: 250px; }
+  .lineup { display: none; }
+  .card { width: min(720px, 100%); grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .card > * { grid-column: 2; }
+  .card > .avatar-editor { grid-column: 1; grid-row: 1 / span 4; }
+  .avatar-editor { padding-right: 44px; gap: 4px; }
+  .dice { right: 0; }
+}
+/* A shadow at an edge says there is more in that direction. */
+.lobby { background:
+  linear-gradient(var(--board) 40%, transparent) top / 100% 36px no-repeat local,
+  linear-gradient(transparent, var(--board) 60%) bottom / 100% 36px no-repeat local,
+  linear-gradient(rgb(0 0 0 / 0.55), transparent) top / 100% 14px no-repeat scroll,
+  linear-gradient(transparent, rgb(0 0 0 / 0.55)) bottom / 100% 14px no-repeat scroll,
+  var(--board); }
+.players { background:
+  linear-gradient(#fff 40%, transparent) top / 100% 36px no-repeat local, #fff; }
