@@ -1,15 +1,20 @@
 /** Cleaning what people type, and deciding whether a guess is right. */
 
-/** Drops control and direction-changing characters, and halves of broken emoji (Postgres refuses both). */
+/** The first `length` characters, without half an emoji at the end. */
+export function cut(text: string, length: number): string {
+  return text.slice(0, length).replace(/[\ud800-\udbff]$/, '').toWellFormed()
+}
+
+/** Drops control, direction-changing and invisible characters, and halves of broken emoji (Postgres refuses some). */
 export function clean(value: unknown, maxLength: number): string {
   if (typeof value !== 'string') return ''
-  return value
+  const text = value
     .slice(0, maxLength * 4)
-    .replace(/[\u0000-\u001f\u007f-\u009f\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, ' ')
+    .replace(/[\u0000-\u001f\u007f-\u009f\u200b\u200e\u200f\u202a-\u202e\u2060-\u206f\u00ad\u115f\u1160\u180e\u2800\u3164\ufeff\uffa0]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
-    .slice(0, maxLength)
-    .toWellFormed()
+  // Joiners hold emoji and Indian scripts together, but alone they are nothing to look at.
+  return /[^\s\u200c\u200d\ufe00-\ufe0f]/.test(text) ? cut(text, maxLength) : ''
 }
 
 /** "Crème-brûlée " and "creme brulee" are the same guess. */

@@ -59,8 +59,16 @@ function write(store: () => Storage, key: string, value: string): void {
 
 function load(): Preferences {
   try {
-    const saved = JSON.parse(read(() => localStorage, 'preferences') ?? '{}') as Partial<Preferences>
-    return { ...defaults, ...saved, keys: { ...defaults.keys, ...saved.keys } }
+    const saved = JSON.parse(read(() => localStorage, 'preferences') ?? '{}') as Record<string, unknown>
+    // Only what still has the right shape: an older page, or a curious player, may have written anything.
+    const good = Object.fromEntries(Object.entries(saved).filter(([key, value]) => value !== null && typeof value === typeof defaults[key as keyof Preferences])) as Partial<Preferences>
+    const looks = Array.isArray(good.avatar) ? good.avatar : []
+    return {
+      ...defaults,
+      ...good,
+      avatar: AVATAR_PARTS.map((count, i) => (Number.isInteger(looks[i]) && looks[i]! >= 0 && looks[i]! < count ? looks[i] : defaults.avatar[i])) as Avatar,
+      keys: { ...defaults.keys, ...Object.fromEntries(Object.entries(good.keys ?? {}).filter(([key, value]) => key in defaults.keys && typeof value === 'string')) },
+    }
   } catch {
     return defaults
   }
@@ -96,6 +104,13 @@ export function saveSeat(code: string, seat: string): void {
   }
 }
 
+// The browser remembers one seat per room, the latest. When the tab that had it leaves, a tab still
+// sitting in the room puts its own back, so closing that one is safe again.
+window.addEventListener('storage', ({ key, newValue }) => {
+  const own = key?.startsWith('seat:') && newValue === null ? read(() => sessionStorage, key) : null
+  if (own) write(() => localStorage, key!, own)
+})
+
 /** The gallery survives a refresh. Storage is small: when it is full, the oldest drawings go first. */
 export function keepDrawings(code: string, drawings: readonly Drawing[]): void {
   for (let list = drawings; list.length > 0; list = list.slice(Math.ceil(list.length / 4))) {
@@ -122,8 +137,10 @@ export const roomLeft = signal<string | null>(null)
 
 export function forgetSeat(code: string): void {
   try {
+    // Another tab may have a seat of its own in this room, and its token must stay.
+    const own = sessionStorage.getItem(`seat:${code}`)
+    if (!own || own === localStorage.getItem(`seat:${code}`)) localStorage.removeItem(`seat:${code}`)
     sessionStorage.removeItem(`seat:${code}`)
-    localStorage.removeItem(`seat:${code}`)
   } catch {
     // Nothing stored.
   }

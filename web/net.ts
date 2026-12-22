@@ -5,7 +5,7 @@
 import { batch, signal } from '@preact/signals'
 import {
   applyOp, OP, type Action, type ChatLine, type ClientMessage, type JoinRefusal, type Op,
-  type ServerMessage, type View,
+  type ServerMessage, type View, wordText,
 } from '../shared/protocol.ts'
 import { GAME_SERVER } from './route.ts'
 import { forgetSeat, keepDrawings, preferences, readDrawings, readSeat, roomLeft, saveSeat } from './storage.ts'
@@ -131,6 +131,11 @@ export class Connection {
       this.lastChatSent = line.id
     }
     if (waiting.length > atOnce) this.chatTimer = window.setTimeout(() => this.sendChat(1), CHAT_PACE_MS)
+  }
+
+  /** Something was drawn this turn, even if it is gone again: enough not to be skipped as idle. */
+  get hasDrawn(): boolean {
+    return this.drawSeq > 0 || this.queue.length > 0
   }
 
   undo(): void {
@@ -259,6 +264,7 @@ export class Connection {
         return
       case 'view':
         this.setView(message.view)
+        this.keepDrawing(message.view)
         return
       case 'draw':
         if (message.turn !== this.turn) return
@@ -314,7 +320,6 @@ export class Connection {
     }
     this.deadline.value = performance.now() + view.remainMs
     this.view.value = view
-    this.keepDrawing(view)
   }
 
   private keepDrawing(view: View): void {
@@ -322,7 +327,7 @@ export class Connection {
     if (view.phase !== 'reveal' || !word || this.actions.length === 0) return
     if (this.drawings.value.some((d) => d.turn === turn)) return
     const artist = view.players.find((p) => p.id === view.drawerId)?.name ?? ''
-    this.drawings.value = [...this.drawings.value, { turn, word, artist, actions: this.actions.slice() }].slice(-DRAWINGS_KEPT)
+    this.drawings.value = [...this.drawings.value, { turn, word: wordText(word, view.settings.mode), artist, actions: this.actions.slice() }].slice(-DRAWINGS_KEPT)
     keepDrawings(this.code, this.drawings.value)
   }
 

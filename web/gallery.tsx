@@ -18,13 +18,11 @@ function paint(drawing: Drawing): HTMLCanvasElement {
   return canvas
 }
 
-const label = ({ word }: Drawing): string => word.replace('+', ' + ')
-
 async function save(drawing: Drawing): Promise<void> {
   const picture = paint(drawing)
   const blob = await new Promise<Blob | null>((done) => picture.toBlob(done, 'image/png'))
   if (!blob) return
-  const name = `${label(drawing)} by ${drawing.artist}`.replace(/[^\p{L}\p{N} +-]/gu, '').trim()
+  const name = `${drawing.word} by ${drawing.artist}`.replace(/[^\p{L}\p{N} +-]/gu, '').trim()
   const file = new File([blob], `${name}.png`, { type: 'image/png' })
   // On a phone the share sheet is where "Save to photos" lives.
   if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
@@ -51,9 +49,9 @@ function Picture({ drawing }: { drawing: Drawing }): JSX.Element {
   }, [drawing])
   return (
     <li>
-      <canvas ref={small} width={WIDTH / 2} height={HEIGHT / 2} aria-label={`${label(drawing)}, drawn by ${drawing.artist}`} />
-      <p><b>{label(drawing)}</b><small>{drawing.artist}</small></p>
-      <button aria-label={`Save ${label(drawing)}`} title="Save as a picture" onClick={() => void save(drawing)}><Icon name="save" /></button>
+      <canvas ref={small} width={WIDTH / 2} height={HEIGHT / 2} aria-label={`${drawing.word}, drawn by ${drawing.artist}`} />
+      <p><b>{drawing.word}</b><small>{drawing.artist}</small></p>
+      <button aria-label={`Save ${drawing.word}`} title="Save as a picture" onClick={() => void save(drawing)}><Icon name="save" /></button>
     </li>
   )
 }

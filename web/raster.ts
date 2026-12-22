@@ -45,6 +45,10 @@ export class Raster {
     this.show()
   }
 
+  colorAt(x: number, y: number): number {
+    return this.pixels[y * WIDTH + x]!
+  }
+
   reset(actions: Action[]): void {
     this.checkpoints = []
     this.repaint(actions)

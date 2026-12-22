@@ -1,6 +1,6 @@
 import type { JSX } from 'preact'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
-import { charactersOf, DRAWER_IDLE_MS, OP, type View } from '../shared/protocol.ts'
+import { charactersOf, DRAWER_IDLE_MS, OP, wordText, type View } from '../shared/protocol.ts'
 import { Board } from './board.tsx'
 import { ChatLog, GuessBox } from './chat.tsx'
 import { Dialog, PlayerDialog, SettingsDialog } from './dialog.tsx'
@@ -11,9 +11,10 @@ import { Icon, Logo } from './icons.tsx'
 import { Connection, type Ending } from './net.ts'
 import { Overlay } from './overlay.tsx'
 import { Players } from './players.tsx'
-import { go } from './route.ts'
+import { go, path } from './route.ts'
 import { play } from './sound.ts'
 import { preferences } from './storage.ts'
+import { shown } from './swears.ts'
 import { draft, stepSize, swapColors, tool } from './tools.ts'
 import { Toolbar } from './toolbar.tsx'
 
@@ -55,6 +56,10 @@ function Game({ connection, view }: { connection: Connection; view: View }): JSX
   }, [view.turn])
 
   const picked = typeof dialog === 'object' && dialog ? view.players.find((p) => p.id === dialog.player) : undefined
+  // They left while their dialog was open: it is gone, so the keys must work again.
+  useEffect(() => {
+    if (typeof dialog === 'object' && dialog && !picked) setDialog(null)
+  }, [dialog, picked])
   return (
     <main
       class={`room phase-${view.phase}${canDraw ? ' can-draw' : ''} box-${guessBoxAt}${chatOverDrawing ? '' : ' no-chat-over'}`}
@@ -175,7 +180,7 @@ function IdleWarning({ connection, view }: { connection: Connection; view: View 
     const timer = setInterval(() => {
       const passed = view.totalMs - (connection.deadline.value - performance.now())
       const limit = Math.min(DRAWER_IDLE_MS, view.totalMs / 2)
-      setLeft(connection.actions.length > 0 ? Infinity : Math.max(1, Math.ceil((limit - passed) / 1000)))
+      setLeft(connection.hasDrawn ? Infinity : Math.max(1, Math.ceil((limit - passed) / 1000)))
     }, 250)
     return () => clearInterval(timer)
   }, [connection, view.turn, view.totalMs])
@@ -193,23 +198,24 @@ function BlankPaper({ connection, view }: { connection: Connection; view: View }
     return () => clearInterval(timer)
   }, [connection, view.totalMs])
   const drawer = view.players.find((p) => p.id === view.drawerId)
-  return isBlank && drawer ? <p class="blank-paper">{drawer.online ? `${drawer.name} hasn't drawn anything yet` : `${drawer.name} lost connection`}</p> : null
+  return isBlank && drawer ? <p class="blank-paper">{drawer.online ? `${shown(drawer.name)} hasn't drawn anything yet` : `${shown(drawer.name)} lost connection`}</p> : null
 }
 
 function Word({ view }: { view: View }): JSX.Element {
-  if (view.phase === 'reveal' && view.word) return <div class="word"><small>The word was</small><b>{view.word.replace('+', ' + ')}</b></div>
+  if (view.phase === 'reveal' && view.word) return <div class="word"><small>The word was</small><b>{wordText(view.word, view.settings.mode)}</b></div>
   if (view.phase !== 'drawing') return <div class="word idle">{view.phase === 'choosing' ? 'Get ready' : `Room ${view.code}`}</div>
   if (view.word) {
-    return <div class="word"><small>{view.drawerId === view.me ? 'Draw this' : 'You got it'}</small><b>{view.word.replace('+', ' + ')}</b></div>
+    return <div class="word"><small>{view.drawerId === view.me ? 'Draw this' : 'You got it'}</small><b>{wordText(view.word, view.settings.mode)}</b></div>
   }
   if (!view.hint) return <div class="word"><small>Guess the hidden word</small><b>{draft.value || '? ? ?'}</b></div>
   const typed = charactersOf(draft.value)
   const groups: { char: string; at: number }[][] = [[]]
+  const isCombination = view.settings.mode === 'combination'
   view.hint.forEach((char, at) => {
-    if (char === ' ' || char === '+') groups.push([])
+    if (char === ' ' || (isCombination && char === '+')) groups.push([])
     else groups.at(-1)!.push({ char, at })
   })
-  const lengths = groups.map((g) => g.length).join(view.settings.mode === 'combination' ? ' + ' : ' ')
+  const lengths = groups.map((g) => g.length).join(isCombination ? ' + ' : ' ')
   return (
     <div class="word blanks" aria-label={`Word with ${lengths} letters`} style={{ '--letters': view.hint.length }}>
       <small class="title">Guess this</small>
@@ -332,7 +338,7 @@ function useKeys(connection: Connection, view: View, canDraw: boolean, isDialogO
 }
 
 const ENDINGS: Record<NonNullable<Ending>, [title: string, text: string]> = {
-  gone: ['This room is closed', 'The link is right, but the room has ended. Ask for a new link, or start your own.'],
+  gone: ['No such room', 'It has ended, or the code has a typing mistake. Ask for the link again, or start your own room.'],
   full: ['This room is full', 'Everyone has a seat already. Try again when someone leaves.'],
   banned: ["You can't join this room", 'You were removed from it.'],
   kicked: ['You were kicked', 'The players or the host removed you from this room.'],
@@ -341,6 +347,12 @@ const ENDINGS: Record<NonNullable<Ending>, [title: string, text: string]> = {
 
 function Ended({ ending, connection, code }: { ending: NonNullable<Ending>; connection: Connection; code: string }): JSX.Element {
   const [title, text] = ENDINGS[ending]
+  async function find(): Promise<void> {
+    const before = path.value
+    await findGame().catch(() => go('/'))
+    // A seat came free in this very room: the address stays the same, so nothing else would open it.
+    if (path.value === before) connection.resume()
+  }
   return (
     <main class="notice">
       <h1>{title}</h1>
@@ -348,7 +360,7 @@ function Ended({ ending, connection, code }: { ending: NonNullable<Ending>; conn
       {(ending === 'replaced' || ending === 'full') && (
         <button class="primary big" onClick={() => connection.resume()}>{ending === 'full' ? 'Try again' : 'Play here instead'}</button>
       )}
-      {ending !== 'replaced' && <button class="second big" onClick={() => findGame().catch(() => go('/'))}>Find a public game</button>}
+      {ending !== 'replaced' && <button class="second big" onClick={() => void find()}>Find a public game</button>}
       <button class="second big" onClick={() => go('/')}>Home</button>
     </main>
   )
