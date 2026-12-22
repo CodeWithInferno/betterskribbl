@@ -5,6 +5,7 @@ import { AvatarFace } from './avatar.tsx'
 import { Icon } from './icons.tsx'
 import type { Connection } from './net.ts'
 import { play } from './sound.ts'
+import { shown } from './swears.ts'
 import { InviteButton } from './invite.tsx'
 import { DEFAULT_KEYS, KEY_ACTIONS, preferences, setPreferences, type KeyAction } from './storage.ts'
 
@@ -106,7 +107,7 @@ export function PlayerDialog({ connection, view, player, isMuted, onMute, onClos
     onClose()
   }
   return (
-    <Dialog title={player.name} onClose={onClose}>
+    <Dialog title={shown(player.name)} onClose={onClose}>
       <div class="player-actions">
         <AvatarFace avatar={player.avatar} />
         {isReporting ? (

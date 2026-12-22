@@ -85,7 +85,7 @@ input[type='checkbox'] { width: 24px; height: 24px; accent-color: var(--second);
 .lineup { display: flex; gap: 6px; width: min(400px, 86vw); }
 .lineup .avatar { min-width: 0; flex: 1; }
 .card, .join-code, .about section { width: min(420px, 100%); padding: 16px; background: var(--panel); border-radius: 6px; }
-.card { display: grid; gap: 12px; }
+.card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .name-row { display: grid; grid-template-columns: minmax(0, 1fr) 128px; gap: 8px; }
 .name { font-weight: 800; }
 .avatar-editor { position: relative; display: flex; justify-content: center; align-items: center; gap: 10px; padding: 8px; background: rgb(8 28 96 / 0.55); border-radius: 6px; }
@@ -141,7 +141,7 @@ input[type='checkbox'] { width: 24px; height: 24px; accent-color: var(--second);
 .top .word.idle { color: var(--soft); font: 800 18px/1 var(--display); }
 .top .word.blanks { --box: clamp(9px, calc(40vw / var(--letters)), 22px); display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-end; gap: 0 calc(var(--box) * 0.7); }
 .top .word.blanks .title { flex-basis: 100%; }
-.top .word.blanks span { display: flex; gap: 3px; }
+.top .word.blanks span { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px; }
 .top .word.blanks i { width: var(--box); height: 27px; border-bottom: 4px solid var(--ink); font: 800 calc(var(--box) * 1.05)/26px var(--display); text-align: center; }
 .top .word.blanks .blank { color: #7c8190; }
 .top .word.blanks .shown { color: var(--good); }
@@ -150,6 +150,8 @@ input[type='checkbox'] { width: 24px; height: 24px; accent-color: var(--second);
 .players li { position: relative; flex: none; background: #fff; }
 .players li:nth-child(even) { background: #ececef; }
 .players button { width: 100%; min-height: 52px; padding: 2px 6px; gap: 6px; border: 0; border-radius: 0; background: none; opacity: 1; text-align: left; }
+/* Room for the top of a tall hat. */
+.players li:first-child button { padding-top: 9px; }
 .players .place { font: 800 16px/1 var(--display); align-self: flex-start; padding-top: 7px; min-width: 24px; }
 .players li.guessed { background: #6fe05a; }
 .players li.guessed:nth-child(even) { background: #5fd04b; }
@@ -219,7 +221,7 @@ input[type='checkbox'] { width: 24px; height: 24px; accent-color: var(--second);
 .overlay > .avatar { width: min(110px, 24cqw); }
 .overlay button { color: var(--ink); }
 .choices { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
-.choices button { min-height: 54px; border-color: #fff; background: none; color: #fff; font: 800 21px/1 var(--display); }
+.choices button { max-width: 100%; overflow-wrap: anywhere; min-height: 54px; border-color: #fff; background: none; color: #fff; font: 800 21px/1 var(--display); }
 @media (hover: hover) { .choices button:hover { background: #fff; color: var(--ink); filter: none !important; } }
 kbd { padding: 3px 7px; border-radius: 5px; background: rgb(128 128 128 / 0.35); font: 800 13px/1 'Nunito Variable', sans-serif; }
 @media (hover: none) { .choices kbd { display: none; } }
@@ -233,10 +235,13 @@ kbd { padding: 3px 7px; border-radius: 5px; background: rgb(128 128 128 / 0.35);
 .podium li { position: relative; display: grid; justify-items: center; width: min(136px, 27cqw); padding: 12px 6px; border: 3px solid var(--ink); border-radius: 10px 6px 0 0; background: #cfd3de; color: var(--ink); }
 .podium b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .podium .avatar { width: 62%; }
-.podium .crown { width: 46px; left: calc(50% - 23px); top: -26px; z-index: 1; transform: none; }
-.podium .place-1 { order: 1; background: #ffc531; padding: 20px 6px 48px; }
-.podium .place-2 { order: 0; padding-bottom: 28px; }
-.podium .place-3 { order: 2; background: #dc9a63; }
+.podium .doodle.crown { width: 46px; left: calc(50% - 23px); top: -26px; z-index: 1; transform: none; }
+.podium .spot-1 { order: 1; }
+.podium .spot-2 { order: 0; }
+.podium .spot-3 { order: 2; }
+.podium .place-1 { background: #ffc531; padding: 20px 6px 48px; }
+.podium .place-2 { padding-bottom: 28px; }
+.podium .place-3 { background: #dc9a63; }
 fieldset { border: 0; padding: 0; min-width: 0; width: min(560px, 100%); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 18px; text-align: left; }
 fieldset label { display: grid; grid-template-columns: 1fr 118px; align-items: center; gap: 8px; font-weight: 800; font-size: 15px; line-height: 1.15; }
 fieldset select { padding: 4px 8px; }
@@ -392,6 +397,9 @@ dialog:has(.gallery) { width: min(860px, calc(100vw - 20px)); text-align: left; 
 @media (max-width: 599px) and (max-aspect-ratio: 1/1) { .tools .size-4 { display: none; } }
 @media (max-height: 520px) and (min-aspect-ratio: 1/1) { .tools { display: grid; grid-template-columns: repeat(5, 1fr); } .tools button { width: 100%; } .tools .size-1, .tools .size-4 { display: grid; } }
 @media (max-height: 365px) and (min-aspect-ratio: 1/1) { .tools { grid-template-columns: repeat(7, 1fr); } .tools .size-1, .tools .size-4, .tools .redo { display: none; } }
+
+/* High contrast replaces colours, but here the colours are what one chooses. */
+.palette button, .swatches i, .dot, .cursor, .tools button.on { forced-color-adjust: none; }
 
 /* ---------- found by players ---------- */
 .muted { flex: none; color: var(--bad); }

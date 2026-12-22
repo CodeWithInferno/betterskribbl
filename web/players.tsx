@@ -4,8 +4,7 @@ import type { View } from '../shared/protocol.ts'
 import { AvatarFace } from './avatar.tsx'
 import { Doodle, Icon } from './icons.tsx'
 import type { Connection } from './net.ts'
-import { preferences } from './storage.ts'
-import { mask } from './swears.ts'
+import { shown } from './swears.ts'
 
 const BUBBLE_MS = 3500
 
@@ -29,7 +28,6 @@ export function Players({ connection, view, muted, onPick }: {
   }, [bubble])
 
   const ranked = [...view.players].sort((a, b) => b.score - a.score)
-  const show = preferences.value.hideSwears ? mask : (text: string) => text
   const isPlaying = view.phase !== 'lobby'
   return (
     <ul class="players">
@@ -40,10 +38,10 @@ export function Players({ connection, view, muted, onPick }: {
         const place = ranked.findIndex((p) => p.score === player.score) + 1
         return (
           <li key={player.id} class={state}>
-            <button disabled={isMe} onClick={() => onPick(player.id)} aria-label={`${player.name}, options`}>
+            <button disabled={isMe} onClick={() => onPick(player.id)} aria-label={`${shown(player.name)}, options`}>
               {isPlaying && <span class="place">#{place}</span>}
               <span class="who">
-                <b>{show(player.name)}{isMe && <span class="you"> (you)</span>}</b>
+                <b>{shown(player.name)}{isMe && <span class="you"> (you)</span>}</b>
                 <small>
                   {!player.online ? 'away' : isPlaying ? <>{player.score}<span class="unit"> points</span></> : player.id === view.hostId ? 'host' : 'ready'}
                 </small>
@@ -55,7 +53,7 @@ export function Players({ connection, view, muted, onPick }: {
                 {player.id === view.drawerId && <Doodle name="pencil" />}
               </span>
             </button>
-            {bubble?.from === player.id && <span class="bubble">{show(bubble.text)}</span>}
+            {bubble?.from === player.id && <span class="bubble">{shown(bubble.text)}</span>}
           </li>
         )
       })}
