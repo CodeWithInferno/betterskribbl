@@ -65,7 +65,7 @@ input[type='checkbox'] { width: 24px; height: 24px; accent-color: var(--second);
 .avatar-editor { position: relative; display: flex; justify-content: center; align-items: center; gap: 10px; padding: 8px; background: rgb(8 28 96 / 0.55); border-radius: 6px; }
 .avatar-editor .avatar { width: 132px; }
 .arrows { display: grid; }
-.arrows button { width: 48px; min-height: 36px; padding: 0; border: 0; background: none; color: #fff; font: 900 38px/0.6 var(--display); text-shadow: 2px 0 #111, -2px 0 #111, 0 2px #111, 0 -2px #111, 2px 2px #111, -2px -2px #111; }
+.arrows button { width: 60px; min-height: 42px; padding: 0; border: 0; background: none; color: #fff; font: 900 38px/0.6 var(--display); text-shadow: 2px 0 #111, -2px 0 #111, 0 2px #111, 0 -2px #111, 2px 2px #111, -2px -2px #111; }
 .dice { position: absolute; right: 6px; top: 6px; padding: 0; width: 44px; border: 0; background: none; color: #fff; }
 .dice .icon { width: 30px; height: 30px; }
 .problem { color: #ffd0cc; font-weight: 800; text-align: center; }
@@ -95,7 +95,7 @@ input[type='checkbox'] { width: 24px; height: 24px; accent-color: var(--second);
   /* Never wider than the paper needs, so the players and the chat stay next to it. */
   width: min(100vw, calc((var(--app-height, 100dvh) - 150px) * 1.3334 + var(--side) + var(--talk) + 40px));
   padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
-  display: grid; gap: 8px;
+  display: grid; gap: 8px; touch-action: manipulation;
   grid-template: 'head head head' auto 'top top top' auto 'players stage chat' minmax(0, 1fr) 'players tools chat' auto / var(--side) minmax(0, 1fr) var(--talk);
 }
 .masthead { grid-area: head; display: none; }
@@ -154,11 +154,16 @@ input[type='checkbox'] { width: 24px; height: 24px; accent-color: var(--second);
 .swatches { position: relative; width: 48px; height: 48px; padding: 0; overflow: hidden; }
 .swatches i { position: absolute; inset: 0; clip-path: polygon(100% 0, 100% 100%, 0 100%); }
 .swatches i:last-child { clip-path: polygon(0 0, 100% 0, 0 100%); }
+.palette-area { position: relative; padding: 4px 0; margin: -4px 0; touch-action: none; cursor: pointer; }
+.drop { position: absolute; bottom: calc(100% + 14px); width: 56px; height: 56px; margin-left: -28px; border: 4px solid #fff; border-radius: 50% 50% 50% 4px; rotate: -45deg; box-shadow: 0 0 0 3px var(--ink); pointer-events: none; z-index: 6; }
 .palette { display: grid; grid-template-columns: repeat(14, 25px); border: 3px solid var(--ink); border-radius: 5px; overflow: hidden; }
 .palette button { min-height: 0; height: 22px; padding: 0; border: 0; border-radius: 0; }
 .palette button.on { box-shadow: inset 0 0 0 2px #fff, inset 0 0 0 4px #000; }
 .tools { display: flex; gap: 4px; }
 .tools button { position: relative; width: 40px; height: 48px; padding: 0; }
+/* No dead gaps: each button also owns half the space to its neighbour. */
+.tools button::after, .top-buttons button::after { content: ''; position: absolute; inset: -7px -5px; }
+.top-buttons button { position: relative; }
 .tools button.on { background: #c08bff; }
 .tools kbd { position: absolute; left: 3px; top: 2px; padding: 0; background: none; font-size: 11px; text-transform: uppercase; }
 @media (hover: none) { .tools kbd { display: none; } }
@@ -211,7 +216,7 @@ fieldset select { padding: 4px 8px; }
 fieldset select:disabled { background: #d9dbe3; opacity: 1; }
 fieldset .wide { grid-column: 1 / -1; grid-template-columns: 1fr minmax(0, 330px); }
 fieldset .stacked { grid-template-columns: 1fr; gap: 4px; }
-fieldset .check { grid-template-columns: auto 1fr; font-size: 14px; }
+fieldset .check { grid-template-columns: auto 1fr; min-height: 44px; font-size: 14px; cursor: pointer; }
 /* Start is always in reach, however small the screen. */
 .lobby-buttons { position: sticky; bottom: -14px; width: 100%; padding: 6px 0; background: var(--board); display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; }
 .lobby-buttons .primary { min-width: 140px; font: 800 20px/1 var(--display); }
@@ -223,7 +228,7 @@ dialog::backdrop { background: rgb(8 20 60 / 0.6); }
 dialog header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
 dialog h2 { overflow: hidden; text-overflow: ellipsis; }
 dialog h3 { display: flex; align-items: center; justify-content: space-between; margin: 14px 0 6px; font-size: 17px; }
-dialog .small { min-height: 34px; font-size: 14px; }
+dialog .small { min-height: 44px; font-size: 14px; }
 .volume { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
 .volume input { flex: 1; min-width: 0; min-height: 44px; accent-color: var(--second); }
 .volume output { width: 44px; text-align: right; }
@@ -231,7 +236,9 @@ dialog .small { min-height: 34px; font-size: 14px; }
 .option select { width: auto; }
 .option input { flex: none; }
 .keys li { display: flex; justify-content: space-between; align-items: center; padding: 2px 0; }
-.key { min-width: 56px; min-height: 36px; }
+.key { min-width: 64px; }
+.leave-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px; }
+.leave-buttons button { min-height: 52px; font-size: 18px; }
 .key.waiting { background: var(--pick); }
 .note { margin-top: 8px; color: var(--soft); font-size: 14px; }
 .player-actions { display: grid; gap: 8px; }
@@ -263,7 +270,7 @@ dialog .small { min-height: 34px; font-size: 14px; }
   .phase-lobby .paper { width: 100%; height: 100%; aspect-ratio: auto; }
   .toolbar { gap: 4px; }
   .swatches { display: none; }
-  .palette, .tools { width: min(100%, 720px); }
+  .palette-area, .tools { width: min(100%, 720px); }
   .palette { grid-template-columns: repeat(14, 1fr); }
   .palette button { height: 29px; }
   .tools { justify-content: space-between; gap: 3px; }
@@ -301,7 +308,9 @@ dialog .small { min-height: 34px; font-size: 14px; }
   .keyboard .chat-log p.guessed { background: #dcf8d6; }
 }
 @media (max-aspect-ratio: 1/1) and (min-width: 600px) { .room { --side: 0; grid-template-columns: 240px minmax(0, 1fr); } .players .place { font-size: 16px; } .face { width: 42px; } fieldset label, fieldset label:first-child { grid-template-columns: 1fr 118px; font-size: 16px; } }
-@media (max-width: 350px) { fieldset { grid-template-columns: minmax(0, 1fr); } fieldset label:not(.wide), fieldset label:first-child { grid-template-columns: minmax(0, 1fr) 130px; }  .card, .join-code { padding: 10px; } .name-row { grid-template-columns: minmax(0, 1fr) 108px; } .top-buttons button { width: 36px; } }
+@media (max-width: 350px) { fieldset { grid-template-columns: minmax(0, 1fr); } fieldset label:not(.wide), fieldset label:first-child { grid-template-columns: minmax(0, 1fr) 130px; }  .card, .join-code { padding: 10px; } .name-row { grid-template-columns: minmax(0, 1fr) 108px; } .top-buttons button { width: 40px; } .top .clock-area b span { display: none; } .tools .size-1, .tools .size-4 { display: none; } }
+/* Tall phones have the height for colours a thumb can hit. */
+@media (max-aspect-ratio: 1/1) and (max-width: 599px) and (min-height: 700px) { .room .palette { grid-template-columns: repeat(7, 1fr); } .room .palette button { height: 34px; } }
 
 /* ---------- phones on their side ---------- */
 @media (max-height: 520px) and (min-aspect-ratio: 1/1) {
@@ -314,12 +323,11 @@ dialog .small { min-height: 34px; font-size: 14px; }
   .top .word.blanks { --box: clamp(7px, calc(24vw / var(--letters)), 20px); }
   .top .word.blanks .title { display: none; }
   .top .word b { font-size: 17px; }
-  .top-buttons button { width: 32px; }
-  .top-buttons .icon { width: 20px; }
+  .top-buttons button { width: 42px; }
   .stage { place-items: center; }
   .players { flex-direction: row; overflow: auto hidden; align-self: auto; }
   .players li { flex: 0 0 auto; }
-  .players button { min-height: 38px; padding: 0 5px; }
+  .players button { min-height: 44px; padding: 0 5px; }
   .players .place, .you, .bubble { display: none; }
   .face { width: 28px; }
   .doodle.crown { width: 15px; left: -4px; }
@@ -328,14 +336,16 @@ dialog .small { min-height: 34px; font-size: 14px; }
   .who small { font-size: 11px; }
   .toolbar { gap: 4px; }
   .swatches { display: none; }
-  .palette, .tools { width: 100%; }
-  .palette { grid-template-columns: repeat(14, 1fr); }
+  .palette-area, .tools { width: 100%; }
+  .palette { grid-template-columns: repeat(7, 1fr); }
+  .palette button { height: 26px; }
   .tools { gap: 2px; }
   .tools button { flex: 1; width: auto; min-width: 0; min-height: 0; height: 40px; border-width: 2px; }
   .can-draw .chat { align-self: end; }
   .can-draw .chat-log { display: none; }
   .guess-box { padding: 4px; }
-  .guess-box input, .guess-box button { min-height: 40px; }
+  .guess-box input, .guess-box button { min-height: 44px; }
 }
 
 @media (prefers-reduced-motion: reduce) { * { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; } }
+@media (max-height: 520px) and (max-width: 760px) and (min-aspect-ratio: 1/1) { .tools .size-1, .tools .size-4 { display: none; } }

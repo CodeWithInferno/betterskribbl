@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { charactersOf, OP, type View } from '../shared/protocol.ts'
 import { Board } from './board.tsx'
 import { ChatLog, GuessBox } from './chat.tsx'
-import { PlayerDialog, SettingsDialog } from './dialog.tsx'
+import { Dialog, PlayerDialog, SettingsDialog } from './dialog.tsx'
 import { findGame } from './home.tsx'
 import { Icon, Logo } from './icons.tsx'
 import { Connection, type Ending } from './net.ts'
@@ -26,7 +26,7 @@ export function RoomPage({ code }: { code: string }): JSX.Element {
 }
 
 function Game({ connection, view }: { connection: Connection; view: View }): JSX.Element {
-  const [dialog, setDialog] = useState<'settings' | { player: string } | null>(null)
+  const [dialog, setDialog] = useState<'settings' | 'leave' | { player: string } | null>(null)
   const [muted, setMuted] = useState<ReadonlySet<string>>(new Set())
   const { guessBoxAt, chatOverDrawing } = preferences.value
   const isDrawer = view.drawerId === view.me
@@ -65,18 +65,15 @@ function Game({ connection, view }: { connection: Connection; view: View }): JSX
         <div class="top-buttons">
           {view.phase === 'drawing' && !isDrawer && (
             <>
-              <button disabled={view.reacted} aria-label="Like the drawing" onClick={() => connection.send({ t: 'react', like: true })}><Icon name="up" /></button>
-              <button disabled={view.reacted} aria-label="Dislike the drawing" onClick={() => connection.send({ t: 'react', like: false })}><Icon name="down" /></button>
+              <button disabled={view.reacted} aria-label="Like the drawing" title="Like the drawing" onClick={() => connection.send({ t: 'react', like: true })}><Icon name="up" /></button>
+              <button disabled={view.reacted} aria-label="Dislike the drawing" title="Dislike the drawing" onClick={() => connection.send({ t: 'react', like: false })}><Icon name="down" /></button>
             </>
           )}
-          <button aria-label="Settings" onClick={() => setDialog('settings')}><Icon name="settings" /></button>
+          <button aria-label="Settings" title="Settings" onClick={() => setDialog('settings')}><Icon name="settings" /></button>
           <button
             aria-label="Leave room"
-            onClick={() => {
-              if (view.phase !== 'lobby' && !confirm('Leave the game? Your score is lost.')) return
-              connection.leave()
-              go('/')
-            }}
+            title="Leave room"
+            onClick={() => setDialog('leave')}
           >
             <Icon name="exit" />
           </button>
@@ -100,6 +97,15 @@ function Game({ connection, view }: { connection: Connection; view: View }): JSX
       </section>
 
       {dialog === 'settings' && <SettingsDialog code={view.code} onClose={() => setDialog(null)} />}
+      {dialog === 'leave' && (
+        <Dialog title="Leave this room?" onClose={() => setDialog(null)}>
+          <p>{view.phase === 'lobby' ? 'You give up your seat.' : 'You lose your seat and your score.'} Just switching apps? Stay: your place is kept.</p>
+          <div class="leave-buttons">
+            <button class="primary" autofocus onClick={() => setDialog(null)}>Stay</button>
+            <button onClick={() => { connection.leave(); go('/') }}>Leave</button>
+          </div>
+        </Dialog>
+      )}
       {picked && (
         <PlayerDialog
           connection={connection}
