@@ -7,6 +7,7 @@ import {
   applyOp, OP, type Action, type ChatLine, type ClientMessage, type JoinRefusal, type Op,
   type ServerMessage, type View,
 } from '../shared/protocol.ts'
+import { GAME_SERVER } from './route.ts'
 import { forgetSeat, keepDrawings, preferences, readDrawings, readSeat, roomLeft, saveSeat } from './storage.ts'
 
 const PONG_WAIT_MS = 2500
@@ -191,7 +192,7 @@ export class Connection {
     old?.close()
     if (this.stopped || this.ending.value) return
 
-    const socket = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`)
+    const socket = new WebSocket(`${GAME_SERVER.replace(/^http/, 'ws')}/ws`)
     this.socket = socket
     const giveUp = window.setTimeout(() => socket.readyState === WebSocket.CONNECTING && this.open(), 6000)
     socket.onopen = () => {

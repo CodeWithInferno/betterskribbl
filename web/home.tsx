@@ -3,7 +3,7 @@ import { useState } from 'preact/hooks'
 import { AVATAR_PARTS, LANGUAGES, type Avatar, type Language } from '../shared/protocol.ts'
 import { AvatarFace } from './avatar.tsx'
 import { Icon, Logo } from './icons.tsx'
-import { go, newRoom } from './route.ts'
+import { GAME_SERVER, go, newRoom } from './route.ts'
 import { preferences, roomLeft, saveSeat, setPreferences } from './storage.ts'
 
 const PART_NAMES = ['Colour', 'Eyes', 'Mouth', 'Hat']
@@ -56,7 +56,7 @@ export async function findGame(): Promise<void> {
 }
 
 async function post(path: string, body: unknown): Promise<{ code: string; seat: string }> {
-  const response = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+  const response = await fetch(GAME_SERVER + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
   if (!response.ok) throw new Error(response.status === 429 ? 'Too many rooms at once. Wait a minute.' : 'The server is busy. Try again.')
   return response.json()
 }

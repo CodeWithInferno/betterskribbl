@@ -32,9 +32,12 @@ function ipOf(request: IncomingMessage): string {
   return chain.at(-PROXY_HOPS) ?? direct
 }
 
-function isSameOrigin(request: IncomingMessage): boolean {
+/** Websites on another address that may use this server, such as https://example.com */
+const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS ?? '').split(',').map((x) => x.trim()).filter(Boolean)
+
+function isOurs(request: IncomingMessage): boolean {
   const origin = request.headers.origin
-  if (!origin) return true
+  if (!origin || ALLOWED_ORIGINS.includes(origin)) return true
   try {
     const host = new URL(origin).host
     return host === request.headers.host || host === request.headers['x-forwarded-host']
@@ -75,7 +78,7 @@ async function api(request: IncomingMessage, response: ServerResponse, path: str
   if (path === '/api/health') return reply(response, registry.isClosing ? 503 : 200, { ok: !registry.isClosing, ...registry.counts })
   const makesRoom = path === '/api/rooms' || path === '/api/play'
   if (request.method !== 'POST' || !makesRoom) return reply(response, 404, { error: 'not found' })
-  if (!isSameOrigin(request)) return reply(response, 403, { error: 'forbidden' })
+  if (!isOurs(request)) return reply(response, 403, { error: 'forbidden' })
   const ip = ipOf(request)
   if (!newRooms.allow(ip)) return reply(response, 429, { error: 'slow down' })
   let body: Record<string, unknown>
@@ -102,6 +105,14 @@ const server = createServer((request, response) => {
     'Content-Security-Policy',
     "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' ws: wss:; frame-ancestors 'none'; base-uri 'none'",
   )
+  const origin = request.headers.origin
+  if (origin && ALLOWED_ORIGINS.includes(origin)) {
+    response.setHeader('Access-Control-Allow-Origin', origin)
+    response.setHeader('Vary', 'Origin')
+    response.setHeader('Access-Control-Allow-Headers', 'Content-Type')
+    response.setHeader('Access-Control-Max-Age', '86400')
+    if (request.method === 'OPTIONS') return void response.writeHead(204).end()
+  }
   if (path.startsWith('/api/')) {
     api(request, response, path).catch((error) => {
       console.error('api failed:', error)
@@ -118,7 +129,7 @@ const alive = new WeakSet<WebSocket>()
 
 server.on('upgrade', (request, socket, head) => {
   const ip = ipOf(request)
-  const refused = request.url !== '/ws' || !isSameOrigin(request) || (openSockets.get(ip) ?? 0) >= MAX_SOCKETS_PER_IP
+  const refused = request.url !== '/ws' || !isOurs(request) || (openSockets.get(ip) ?? 0) >= MAX_SOCKETS_PER_IP
   if (refused) {
     socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n')
     return

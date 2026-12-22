@@ -1,6 +1,8 @@
 import { signal } from '@preact/signals'
 
 export const path = signal(location.pathname)
+/** Usually the server that sent this page. Elsewhere when the website is hosted on its own. */
+export const GAME_SERVER = (import.meta.env.VITE_GAME_SERVER as string | undefined)?.replace(/\/$/, '') || location.origin
 /** Rooms this tab may enter without asking for a name first. */
 export const readyToJoin = signal<string | null>(null)
 
