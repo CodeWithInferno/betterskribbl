@@ -6,7 +6,8 @@ import { Icon, Logo } from './icons.tsx'
 import { GAME_SERVER, go, newRoom } from './route.ts'
 import { preferences, roomLeft, saveSeat, setPreferences } from './storage.ts'
 
-const PART_NAMES = ['Colour', 'Eyes', 'Mouth', 'Hat']
+/** Top to bottom, so each pair of arrows sits beside what it changes. `part` is its place in `Avatar`. */
+const ARROWS = [{ label: 'Hat', part: 3 }, { label: 'Eyes', part: 1 }, { label: 'Mouth', part: 2 }, { label: 'Colour', part: 0 }]
 
 export function ProfileEditor(): JSX.Element {
   const { name, avatar, language } = preferences.value
@@ -35,11 +36,11 @@ export function ProfileEditor(): JSX.Element {
       </div>
       <div class="avatar-editor">
         <div class="arrows">
-          {PART_NAMES.map((label, i) => <button key={label} type="button" aria-label={`Previous ${label}`} onClick={() => step(i, -1)}>‹</button>)}
+          {ARROWS.map(({ label, part }) => <button key={label} type="button" aria-label={`Previous ${label}`} onClick={() => step(part, -1)}>‹</button>)}
         </div>
         <AvatarFace avatar={avatar} />
         <div class="arrows">
-          {PART_NAMES.map((label, i) => <button key={label} type="button" aria-label={`Next ${label}`} onClick={() => step(i, 1)}>›</button>)}
+          {ARROWS.map(({ label, part }) => <button key={label} type="button" aria-label={`Next ${label}`} onClick={() => step(part, 1)}>›</button>)}
         </div>
         <button class="dice" type="button" aria-label="Random look" onClick={() => setPreferences({ avatar: AVATAR_PARTS.map((n) => Math.floor(Math.random() * n)) as Avatar })}>
           <Icon name="dice" />
