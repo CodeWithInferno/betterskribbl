@@ -22,7 +22,8 @@ export function normalize(text: string): string {
     .replace(/[\u30a1-\u30f6]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60))
     .replace(/ß/g, 'ss')
     .replace(/ı/g, 'i')
-    .replace(/['’.!?]/g, '')
+    .replace(/['’]/g, '')
+    .replace(/[.!?]/g, ' ')
     .replace(/[\s\-_]+/g, ' ')
     .trim()
 }
@@ -44,6 +45,11 @@ export function isClose(guess: string, word: string): boolean {
   return left === 2 && right === 2 && guess[start] === word[start + 1] && guess[start + 1] === word[start]
 }
 
+/** "cherry, (tree)" is "cherry tree". */
+export function withoutSymbols(text: string): string {
+  return text.replace(/[^\p{L}\p{N}\p{M}ー]+/gu, ' ').trim()
+}
+
 /**
  * "is it a cat" is as right as "cat". A long line that happens to contain the word is a leak: it is
  * neither a guess (it could be a whole dictionary) nor something the others may read.
@@ -51,6 +57,13 @@ export function isClose(guess: string, word: string): boolean {
 export function matchGuess(guess: string, word: string): 'right' | 'leak' | 'close' | 'wrong' {
   const joined = (text: string): string => text.replaceAll(' ', '')
   if (joined(guess) === joined(word)) return 'right'
+  // Words like "C++" are their symbols: without them every "c" would be right.
+  const plain = withoutSymbols(word)
+  if (plain === word || joined(plain).length > 2) {
+    guess = withoutSymbols(guess)
+    word = plain
+    if (joined(guess) === joined(word)) return 'right'
+  }
   if (` ${guess} `.includes(` ${word} `)) {
     return guess.split(' ').length - word.split(' ').length <= 3 ? 'right' : 'leak'
   }

@@ -15,7 +15,7 @@ import type {
 } from '../shared/protocol.ts'
 import type { MatchResult, Report } from './db.ts'
 import { isValidOp } from './ops.ts'
-import { clean, isLetter, matchGuess, normalize } from './text.ts'
+import { clean, isLetter, matchGuess, normalize, withoutSymbols } from './text.ts'
 
 const SECOND = 1000
 const CHOOSE_MS = 20 * SECOND
@@ -87,7 +87,12 @@ export type RoomState = {
   savedAt: number
 }
 
-export type Player = { send(message: ServerMessage): void; close(): void }
+export type Player = {
+  send(message: ServerMessage): void
+  close(): void
+  /** Asks the browser for a sign of life: a connection can be dead long before anyone is told. */
+  isThere(): Promise<boolean>
+}
 
 export type RoomEffects = {
   words(language: Settings['language']): readonly string[]
@@ -199,6 +204,13 @@ export class Room {
     this.touch()
     this.continueIfPossible(now)
     return seat.id
+  }
+
+  /** Who sits in the seat of this token right now, if anyone is connected there. */
+  sittingAt(token: string): Player | undefined {
+    const tokenHash = hashSecret(token)
+    const seat = this.state.seats.find((x) => x.tokenHash === tokenHash)
+    return seat && this.players.get(seat.id)
   }
 
   /** The connection dropped. The seat stays. */
@@ -316,12 +328,13 @@ export class Room {
       case 'host':
         if (!isHost || !this.players.has(String(message.id))) return
         // The room now belongs to the new host, also after they reconnect.
-        s.creatorId = message.id
-        this.setHost(message.id)
+        s.creatorId = String(message.id)
+        this.setHost(String(message.id))
         this.touch()
         return
       case 'choose':
-        if (isDrawer && s.phase === 'choosing' && s.choices[message.index]) this.startDrawing(message.index, now)
+        // A whole number only: "length" is a property of the list too.
+        if (isDrawer && s.phase === 'choosing' && Number.isInteger(message.index) && s.choices[message.index]) this.startDrawing(message.index, now)
         return
       case 'draw':
         if (isDrawer && s.phase === 'drawing' && message.turn === s.turn) this.draw(seatId, message.n, message.ops)
@@ -392,6 +405,11 @@ export class Room {
     // Typed for the previous word, arrived late: showing it now would only confuse people.
     if (message.turn !== s.turn && s.phase === 'drawing') return
     if (canGuess && this.guess(seat, text, now)) return
+    // Whoever is choosing already knows what the word may be.
+    if (s.phase === 'choosing' && seat.id === s.drawerId) {
+      this.keepQuiet(seat, text)
+      return
+    }
     const inside = s.phase === 'drawing' && !canGuess
     this.addLine({ kind: 'text', from: seat.id, name: seat.name, text, inside }, inside ? 'inside' : 'all')
   }
@@ -403,9 +421,9 @@ export class Room {
     const parts = this.wordParts()
     if (parts.length > 1) {
       const before = seat.found.length
-      const results = parts.map((part) => matchGuess(guess.replaceAll('+', ' '), part))
+      const results = parts.map((part) => matchGuess(guess, part))
       // Both words in one message are at most the other word plus "and" too long.
-      const isBoth = guess.split(/[ +]+/).filter((x) => x !== 'and').join('') === parts.join(' ').replaceAll(' ', '')
+      const isBoth = withoutSymbols(guess).split(' ').filter((x) => x !== 'and').join('') === withoutSymbols(parts.join(' ')).replaceAll(' ', '')
       results.forEach((result, i) => {
         if (!seat.found.includes(i) && (result === 'right' || isBoth)) seat.found.push(i)
       })
