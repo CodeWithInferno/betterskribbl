@@ -109,16 +109,16 @@ input[type='checkbox'] { width: 24px; height: 24px; accent-color: var(--second);
 .clock.late { color: var(--bad); animation: ring 0.5s infinite; }
 @keyframes ring { 25% { transform: rotate(-7deg); } 75% { transform: rotate(7deg); } }
 .top-buttons { display: flex; justify-content: flex-end; gap: 2px; }
-.word { min-width: 0; text-align: center; line-height: 1.1; }
-.word small { display: block; color: var(--soft); font-weight: 800; font-size: 12px; text-transform: uppercase; }
-.word b { font: 800 26px/1.05 var(--display); overflow-wrap: anywhere; }
-.word.idle { color: var(--soft); font: 800 18px/1 var(--display); }
-.word.blanks { --box: clamp(9px, calc(40vw / var(--letters)), 22px); display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-end; gap: 0 calc(var(--box) * 0.7); }
-.word.blanks .title { flex-basis: 100%; }
-.word.blanks span { display: flex; gap: 3px; }
-.word.blanks i { width: var(--box); height: 27px; border-bottom: 4px solid var(--ink); font: 800 calc(var(--box) * 1.05)/26px var(--display); text-align: center; }
-.word.blanks .blank { color: #7c8190; }
-.word.blanks .shown { color: var(--good); }
+.top .word { min-width: 0; text-align: center; line-height: 1.1; }
+.top .word small { display: block; color: var(--soft); font-weight: 800; font-size: 12px; text-transform: uppercase; }
+.top .word b { font: 800 26px/1.05 var(--display); overflow-wrap: anywhere; }
+.top .word.idle { color: var(--soft); font: 800 18px/1 var(--display); }
+.top .word.blanks { --box: clamp(9px, calc(40vw / var(--letters)), 22px); display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-end; gap: 0 calc(var(--box) * 0.7); }
+.top .word.blanks .title { flex-basis: 100%; }
+.top .word.blanks span { display: flex; gap: 3px; }
+.top .word.blanks i { width: var(--box); height: 27px; border-bottom: 4px solid var(--ink); font: 800 calc(var(--box) * 1.05)/26px var(--display); text-align: center; }
+.top .word.blanks .blank { color: #7c8190; }
+.top .word.blanks .shown { color: var(--good); }
 
 .players { grid-area: players; overflow: hidden auto; display: flex; flex-direction: column; align-self: start; max-height: 100%; border: 3px solid var(--ink); border-radius: var(--wobble); background: #fff; }
 .players li { position: relative; flex: none; background: #fff; }
@@ -138,7 +138,7 @@ input[type='checkbox'] { width: 24px; height: 24px; accent-color: var(--second);
 .doodle { position: absolute; }
 .doodle.crown { width: 24px; left: -9px; top: -4px; transform: rotate(-18deg); }
 .doodle.pencil { width: 28px; left: -20px; bottom: -1px; }
-.bubble { position: absolute; z-index: 5; left: 8px; right: 52px; bottom: 5px; padding: 3px 9px; border: 2px solid var(--ink); border-radius: 12px 12px 3px 12px; background: #fff; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
+.bubble { position: absolute; z-index: 5; left: 8px; right: 52px; bottom: 2px; padding: 0 9px; border: 2px solid var(--ink); border-radius: 12px 12px 3px 12px; background: #fff; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
 
 .stage { grid-area: stage; container-type: size; display: grid; place-items: start center; min-height: 0; }
 .paper { position: relative; width: min(100cqw, 133.333cqh); aspect-ratio: 4 / 3; overflow: hidden; background: #fff; border: 3px solid var(--ink); border-radius: 6px; }
@@ -158,7 +158,7 @@ input[type='checkbox'] { width: 24px; height: 24px; accent-color: var(--second);
 .palette button { min-height: 0; height: 22px; padding: 0; border: 0; border-radius: 0; }
 .palette button.on { box-shadow: inset 0 0 0 2px #fff, inset 0 0 0 4px #000; }
 .tools { display: flex; gap: 4px; }
-.tools button { position: relative; width: 44px; height: 48px; padding: 0; }
+.tools button { position: relative; width: 40px; height: 48px; padding: 0; }
 .tools button.on { background: #c08bff; }
 .tools kbd { position: absolute; left: 3px; top: 2px; padding: 0; background: none; font-size: 11px; text-transform: uppercase; }
 @media (hover: none) { .tools kbd { display: none; } }
@@ -205,14 +205,15 @@ kbd { padding: 3px 7px; border-radius: 5px; background: rgb(128 128 128 / 0.35);
 .podium .place-1 { order: 1; background: #ffc531; padding: 20px 6px 48px; }
 .podium .place-2 { order: 0; padding-bottom: 28px; }
 .podium .place-3 { order: 2; background: #dc9a63; }
-fieldset { border: 0; padding: 0; min-width: 0; width: min(560px, 100%); display: grid; grid-template-columns: 1fr 1fr; gap: 8px 18px; text-align: left; }
+fieldset { border: 0; padding: 0; min-width: 0; width: min(560px, 100%); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 18px; text-align: left; }
 fieldset label { display: grid; grid-template-columns: 1fr 118px; align-items: center; gap: 8px; font-weight: 800; font-size: 15px; line-height: 1.15; }
 fieldset select { padding: 4px 8px; }
 fieldset select:disabled { background: #d9dbe3; opacity: 1; }
 fieldset .wide { grid-column: 1 / -1; grid-template-columns: 1fr minmax(0, 330px); }
 fieldset .stacked { grid-template-columns: 1fr; gap: 4px; }
 fieldset .check { grid-template-columns: auto 1fr; font-size: 14px; }
-.lobby-buttons { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; }
+/* Start is always in reach, however small the screen. */
+.lobby-buttons { position: sticky; bottom: -14px; width: 100%; padding: 6px 0; background: var(--board); display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; }
 .lobby-buttons .primary { min-width: 140px; font: 800 20px/1 var(--display); }
 .invite code { opacity: 0.65; }
 
@@ -252,9 +253,9 @@ dialog .small { min-height: 34px; font-size: 14px; }
   /* The blanks get a full row of their own, and the buttons' place while typing. */
   .phase-drawing .top { grid-template: 'clock buttons' auto 'word word' auto / 1fr auto; padding-bottom: 5px; }
   .phase-drawing .word { grid-area: word; }
-  .word.blanks { --box: clamp(9px, calc(70vw / var(--letters)), 24px); }
-  .word.blanks .title { display: none; }
-  .word b { font-size: 21px; }
+  .top .word.blanks { --box: clamp(9px, calc(70vw / var(--letters)), 24px); }
+  .top .word.blanks .title { display: none; }
+  .top .word b { font-size: 21px; }
   .clock { width: 50px; height: 50px; margin: -4px 0; font-size: 17px; }
   .clock-area { gap: 6px; font-size: 16px; }
   .stage { height: min(74vw, 50vh); }
@@ -274,13 +275,14 @@ dialog .small { min-height: 34px; font-size: 14px; }
   .doodle.crown { width: 19px; }
   .doodle.pencil { width: 22px; left: -14px; }
   .you { display: none; }
-  .bubble { left: 4px; right: 40px; font-size: 13px; padding: 2px 6px; }
+  .bubble { left: 4px; right: 40px; bottom: 1px; font-size: 12px; padding: 0 6px; }
   .guess-box { padding: 5px; }
   .box-top .chat { flex-direction: column-reverse; }
   .overlay { padding: 8px; gap: 8px; }
   fieldset { gap: 6px 10px; }
-  fieldset label { grid-template-columns: 1fr 74px; font-size: 14px; }
-  fieldset label:first-child { grid-template-columns: 1fr 104px; }
+  .lobby-buttons { bottom: -8px; }
+  fieldset label { grid-template-columns: minmax(0, 1fr) 74px; font-size: 14px; }
+  fieldset label:first-child { grid-template-columns: minmax(0, 1fr) 104px; }
   fieldset .wide { grid-template-columns: auto minmax(0, 1fr); }
   fieldset .stacked { grid-template-columns: 1fr; }
 
@@ -299,7 +301,7 @@ dialog .small { min-height: 34px; font-size: 14px; }
   .keyboard .chat-log p.guessed { background: #dcf8d6; }
 }
 @media (max-aspect-ratio: 1/1) and (min-width: 600px) { .room { --side: 0; grid-template-columns: 240px minmax(0, 1fr); } .players .place { font-size: 16px; } .face { width: 42px; } fieldset label, fieldset label:first-child { grid-template-columns: 1fr 118px; font-size: 16px; } }
-@media (max-width: 350px) { .card, .join-code { padding: 10px; } .name-row { grid-template-columns: minmax(0, 1fr) 108px; } .top-buttons button { width: 36px; } }
+@media (max-width: 350px) { fieldset { grid-template-columns: minmax(0, 1fr); } fieldset label:not(.wide), fieldset label:first-child { grid-template-columns: minmax(0, 1fr) 130px; }  .card, .join-code { padding: 10px; } .name-row { grid-template-columns: minmax(0, 1fr) 108px; } .top-buttons button { width: 36px; } }
 
 /* ---------- phones on their side ---------- */
 @media (max-height: 520px) and (min-aspect-ratio: 1/1) {
@@ -307,9 +309,11 @@ dialog .small { min-height: 34px; font-size: 14px; }
   .top { min-height: 44px; padding: 0 4px; grid-template-columns: auto minmax(0, 1fr) auto; }
   .clock { width: 42px; height: 42px; margin: -2px 0; font-size: 15px; }
   .clock-area b { display: none; }
-  .word.blanks { --box: clamp(6px, calc(15vw / var(--letters)), 16px); }
-  .word.blanks .title { display: none; }
-  .word b { font-size: 17px; }
+  .phase-drawing:not(.can-draw) .top { grid-template: 'clock buttons' auto 'word word' auto / 1fr auto; padding-bottom: 5px; }
+  .phase-drawing:not(.can-draw) .word { grid-area: word; }
+  .top .word.blanks { --box: clamp(7px, calc(24vw / var(--letters)), 20px); }
+  .top .word.blanks .title { display: none; }
+  .top .word b { font-size: 17px; }
   .top-buttons button { width: 32px; }
   .top-buttons .icon { width: 20px; }
   .stage { place-items: center; }

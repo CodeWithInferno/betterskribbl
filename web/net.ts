@@ -176,7 +176,7 @@ export class Connection {
 
   private retry(): void {
     clearTimeout(this.retryTimer)
-    const wait = Math.min(4000, 250 * 2 ** this.attempts++) * (0.6 + Math.random() * 0.8)
+    const wait = Math.min(2500, 250 * 2 ** this.attempts++) * (0.6 + Math.random() * 0.8)
     this.retryTimer = window.setTimeout(() => this.open(), wait)
   }
 

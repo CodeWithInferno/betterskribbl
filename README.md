@@ -5,7 +5,8 @@ A free, open source drawing and guessing game for the browser. One player draws,
 - **Rooms that stay.** The server keeps your seat, score and drawing. Switch apps, lose signal, refresh or close the tab: open the link and you are back. An invite link only ever opens its own room.
 - **Quick guessing.** Start typing anywhere, press Enter, type again. On phones the drawing, the blanks and the guess box stay on screen above the keyboard.
 - **The same drawing for everyone.** Strokes arrive as they are drawn, and every device computes the same pixels.
-- Public and private rooms, custom words, hints, three game modes, six languages, vote to kick, mute and report.
+- Public and private rooms, custom words, hints, three game modes, 29 languages, pen pressure, your own hotkeys, vote to kick, mute and report.
+- Works from a 320 px phone to an ultrawide screen, upright or sideways.
 
 ## Run it
 
