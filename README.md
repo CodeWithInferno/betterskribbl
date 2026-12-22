@@ -1,0 +1,61 @@
+# BetterSkribbl
+
+A free, open source drawing and guessing game for the browser. One player draws, everyone else guesses.
+
+- **Rooms that stay.** The server keeps your seat, score and drawing. Switch apps, lose signal, refresh or close the tab: open the link and you are back. An invite link only ever opens its own room.
+- **Quick guessing.** Start typing anywhere, press Enter, type again. On phones the drawing, the blanks and the guess box stay on screen above the keyboard.
+- **The same drawing for everyone.** Strokes arrive as they are drawn, and every device computes the same pixels.
+- Public and private rooms, custom words, hints, three game modes, six languages, vote to kick, mute and report.
+
+## Run it
+
+Needs Node 22.18 or newer.
+
+```sh
+npm install
+npm run build
+npm start            # http://localhost:3100
+```
+
+That runs without a database. To let rooms survive a restart, add Postgres:
+
+```sh
+docker run -d --name betterskribbl-db -e POSTGRES_PASSWORD=dev -p 127.0.0.1:55499:5432 postgres:17-alpine
+export DATABASE_URL=postgres://postgres:dev@127.0.0.1:55499/postgres
+npm run migrate
+npm start
+```
+
+`npm run dev` starts the server and a live-reloading page on http://localhost:5173.
+
+## How it works
+
+```
+browser  <— WebSocket —>  Node server (rooms in memory)  — every 3 s —>  Postgres
+```
+
+- **The server decides everything.** Browsers send what the player did; `server/room.ts` holds the rules. The word is only sent to players who may see it.
+- **Drawing never waits for the database.** Strokes go from one browser through memory to the others in batches of about 30 ms.
+- **Reconnecting is one message.** Every (re)connect gets the full state. Strokes and messages made offline are numbered, sent again and applied once.
+- **One server owns a room.** The `rooms` row carries a short lease, so two servers never run two copies of one room during a deploy.
+
+| Folder | What is in it |
+| --- | --- |
+| `shared/protocol.ts` | Every message between browser and server |
+| `server/` | Rooms, rules, connections, database |
+| `web/` | The page. `raster.ts` paints, `net.ts` stays connected |
+| `migrations/` | The database |
+
+## Put it online
+
+1. Create a Supabase project, or any Postgres 15+. Run `DATABASE_URL=… npm run migrate` once, and again after an update that adds a migration.
+2. Run the `Dockerfile` on any host that supports WebSockets, with `DATABASE_URL` set. Health check: `/api/health`.
+3. Run **one instance**. Rooms live in its memory, and players in one room must reach the same instance. The host must send SIGTERM and wait about 10 seconds, so rooms are handed over.
+
+Words can be added or switched off in the `words` table. Player reports arrive in `reports`.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Report security problems as described in [SECURITY.md](SECURITY.md).
+
+MIT licensed. An independent project, not affiliated with skribbl.io.

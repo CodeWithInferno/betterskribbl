@@ -1,0 +1,272 @@
+import type { JSX } from 'preact'
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
+import { charactersOf, OP, type View } from '../shared/protocol.ts'
+import { Board } from './board.tsx'
+import { ChatLog, GuessBox } from './chat.tsx'
+import { PlayerDialog, SettingsDialog } from './dialog.tsx'
+import { findGame } from './home.tsx'
+import { Icon, Logo } from './icons.tsx'
+import { Connection, type Ending } from './net.ts'
+import { Overlay } from './overlay.tsx'
+import { Players } from './players.tsx'
+import { go } from './route.ts'
+import { play } from './sound.ts'
+import { preferences } from './storage.ts'
+import { draft, stepSize, swapColors, tool } from './tools.ts'
+import { Toolbar } from './toolbar.tsx'
+
+export function RoomPage({ code }: { code: string }): JSX.Element {
+  const connection = useMemo(() => new Connection(code), [code])
+  useEffect(() => () => connection.stop(), [connection])
+  const view = connection.view.value
+  const ending = connection.ending.value
+  if (ending) return <Ended ending={ending} connection={connection} code={code} />
+  if (!view) return <main class="notice"><p>Opening room <code>{code}</code></p></main>
+  return <Game connection={connection} view={view} />
+}
+
+function Game({ connection, view }: { connection: Connection; view: View }): JSX.Element {
+  const [dialog, setDialog] = useState<'settings' | { player: string } | null>(null)
+  const [muted, setMuted] = useState<ReadonlySet<string>>(new Set())
+  const { guessBoxAt, chatOverDrawing } = preferences.value
+  const isDrawer = view.drawerId === view.me
+  const canDraw = isDrawer && view.phase === 'drawing'
+  useSounds(view)
+  useKeys(connection, view, canDraw, dialog !== null)
+
+  // Ready to type the moment a turn starts; ready for shortcuts when it is mine.
+  useEffect(() => {
+    if (!matchMedia('(pointer: fine)').matches) {
+      if (isDrawer) guessBox()?.blur()
+      return
+    }
+    if (isDrawer) guessBox()?.blur()
+    else if (view.phase === 'drawing') guessBox()?.focus({ preventScroll: true })
+  }, [view.turn, view.phase === 'drawing', isDrawer])
+
+  // Unsent letters belong to the old word.
+  useEffect(() => {
+    draft.value = guessBox()?.value ?? ''
+  }, [view.turn])
+
+  const picked = typeof dialog === 'object' && dialog ? view.players.find((p) => p.id === dialog.player) : undefined
+  return (
+    <main
+      class={`room phase-${view.phase}${canDraw ? ' can-draw' : ''} box-${guessBoxAt}${chatOverDrawing ? '' : ' no-chat-over'}`}
+      // Pressing a button must not take the cursor out of the guess box (or close a phone's keyboard).
+      onMouseDown={(event) => {
+        if (!(event.target as Element).closest('input, textarea, select, label, dialog, .chat-log')) event.preventDefault()
+      }}
+    >
+      <div class="masthead"><Logo /></div>
+      <header class="top">
+        <Clock connection={connection} view={view} />
+        <Word view={view} />
+        <div class="top-buttons">
+          {view.phase === 'drawing' && !isDrawer && (
+            <>
+              <button disabled={view.reacted} aria-label="Like the drawing" onClick={() => connection.send({ t: 'react', like: true })}><Icon name="up" /></button>
+              <button disabled={view.reacted} aria-label="Dislike the drawing" onClick={() => connection.send({ t: 'react', like: false })}><Icon name="down" /></button>
+            </>
+          )}
+          <button aria-label="Settings" onClick={() => setDialog('settings')}><Icon name="settings" /></button>
+          <button
+            aria-label="Leave room"
+            onClick={() => {
+              if (view.phase !== 'lobby' && !confirm('Leave the game? Your score is lost.')) return
+              connection.leave()
+              go('/')
+            }}
+          >
+            <Icon name="exit" />
+          </button>
+        </div>
+      </header>
+
+      <Players connection={connection} view={view} muted={muted} onPick={(player) => setDialog({ player })} />
+
+      <section class="stage" onClick={() => view.phase === 'drawing' && !isDrawer && guessBox()?.focus({ preventScroll: true })}>
+        <div class="paper">
+          <Board connection={connection} canDraw={canDraw} />
+          <Overlay connection={connection} view={view} />
+          {!connection.online.value && <p class="reconnecting" role="status">Reconnecting. Your seat is safe</p>}
+        </div>
+      </section>
+      {canDraw && <Toolbar connection={connection} />}
+
+      <section class="chat">
+        <ChatLog connection={connection} muted={muted} />
+        <GuessBox connection={connection} view={view} />
+      </section>
+
+      {dialog === 'settings' && <SettingsDialog code={view.code} onClose={() => setDialog(null)} />}
+      {picked && (
+        <PlayerDialog
+          connection={connection}
+          view={view}
+          player={picked}
+          isMuted={muted.has(picked.id)}
+          onMute={() => {
+            const next = new Set(muted)
+            if (!next.delete(picked.id)) next.add(picked.id)
+            setMuted(next)
+          }}
+          onClose={() => setDialog(null)}
+        />
+      )}
+    </main>
+  )
+}
+
+const guessBox = (): HTMLInputElement | null => document.querySelector<HTMLInputElement>('#guess')
+
+function Clock({ connection, view }: { connection: Connection; view: View }): JSX.Element {
+  const [seconds, setSeconds] = useState(0)
+  const deadline = connection.deadline.value
+  useEffect(() => {
+    if (view.phase === 'lobby') return setSeconds(0)
+    const update = (): void => setSeconds(Math.max(0, Math.ceil((deadline - performance.now()) / 1000)))
+    update()
+    const timer = setInterval(update, 200)
+    return () => clearInterval(timer)
+  }, [deadline, view.phase])
+  const isLate = view.phase === 'drawing' && seconds <= 10
+  useEffect(() => {
+    if (isLate && seconds > 0) play('tick')
+  }, [seconds, isLate])
+  return (
+    <div class="clock-area">
+      <div class={isLate ? 'clock late' : 'clock'}>
+        <svg viewBox="0 0 64 64" aria-hidden="true">
+          <path d="M14 57l6-7M50 57l-6-7M32 11V6M27 5h11" fill="none" stroke="#111" stroke-width="4.500" stroke-linecap="round" />
+          <path d="M6 19C3 10 13 3 21 8zM58 19C61 10 51 3 43 8z" fill="#9aa0ab" stroke="#111" stroke-width="3.500" stroke-linejoin="round" />
+          <path d="M32 11c14 0 23 9 23 22S46 55 31 55 9 46 9 33s9-22 23-22z" fill="#fff" stroke="#111" stroke-width="4" />
+        </svg>
+        <span>{seconds}</span>
+      </div>
+      {view.round > 0 && <b>Round {view.round}<span> of {view.settings.rounds}</span></b>}
+    </div>
+  )
+}
+
+function Word({ view }: { view: View }): JSX.Element {
+  if (view.phase !== 'drawing') return <div class="word idle">{view.phase === 'choosing' ? 'Get ready' : `Room ${view.code}`}</div>
+  if (view.word) {
+    return <div class="word"><small>{view.drawerId === view.me ? 'Draw this' : 'You got it'}</small><b>{view.word.replace('+', ' + ')}</b></div>
+  }
+  if (!view.hint) return <div class="word"><small>Guess the hidden word</small><b>{draft.value || '? ? ?'}</b></div>
+  const typed = charactersOf(draft.value)
+  const groups: { char: string; at: number }[][] = [[]]
+  view.hint.forEach((char, at) => {
+    if (char === ' ' || char === '+') groups.push([])
+    else groups.at(-1)!.push({ char, at })
+  })
+  const lengths = groups.map((g) => g.length).join(view.settings.mode === 'combination' ? ' + ' : ' ')
+  return (
+    <div class="word blanks" aria-label={`Word with ${lengths} letters`} style={{ '--letters': view.hint.length }}>
+      <small class="title">Guess this</small>
+      {groups.map((group, i) => (
+        <span key={i}>
+          {group.map(({ char, at }) => (
+            <i key={at} class={char === '_' ? 'blank' : 'shown'}>{char === '_' ? typed[at] ?? '' : char}</i>
+          ))}
+        </span>
+      ))}
+      <small class="count">{lengths}</small>
+    </div>
+  )
+}
+
+function useSounds(view: View): void {
+  const before = useRef({ phase: view.phase, turn: view.turn, players: view.players.length, guessed: 0 })
+  const guessed = view.players.filter((p) => p.guessed).length
+  const iGuessed = view.players.some((p) => p.id === view.me && p.guessed)
+  useEffect(() => {
+    const old = before.current
+    before.current = { phase: view.phase, turn: view.turn, players: view.players.length, guessed }
+    if (view.phase === 'choosing' && old.turn !== view.turn) play(view.drawerId === view.me ? 'myTurn' : 'turn')
+    else if (view.phase === 'podium' && old.phase !== 'podium') play('win')
+    else if (view.phase === 'reveal' && old.phase !== 'reveal') play('end')
+    else if (view.phase === 'drawing' && guessed > old.guessed && !iGuessed) play('other')
+    else if (view.players.length > old.players) play('join')
+    else if (view.players.length < old.players) play('leave')
+  }, [view.phase, view.turn, guessed, view.players.length])
+  useEffect(() => {
+    if (!iGuessed || view.phase !== 'drawing') return
+    play('correct')
+    navigator.vibrate?.(40)
+  }, [iGuessed])
+}
+
+/** One listener for the whole room. Anywhere on the page: start typing and you are guessing. */
+function useKeys(connection: Connection, view: View, canDraw: boolean, isDialogOpen: boolean): void {
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent): void => {
+      if (isDialogOpen || event.isComposing) return
+      const target = event.target as HTMLElement
+      if (target.closest('input, textarea, select')) return
+      const key = event.key.toLowerCase()
+      if (event.ctrlKey || event.metaKey) {
+        if (key === 'z' && canDraw) {
+          event.preventDefault()
+          connection.draw([OP.undo])
+        }
+        return
+      }
+      if (event.altKey) return
+      if (view.choices && view.choices[Number(key) - 1]) {
+        connection.send({ t: 'choose', index: Number(key) - 1 })
+        return
+      }
+      const { keys } = preferences.value
+      const run = canDraw && !event.repeat && {
+        [keys.brush]: () => (tool.value = 'brush'),
+        [keys.fill]: () => (tool.value = 'fill'),
+        [keys.undo]: () => connection.draw([OP.undo]),
+        [keys.clear]: () => connection.draw([OP.clear]),
+        [keys.swap]: swapColors,
+        [keys.smaller]: () => stepSize(-1),
+        [keys.bigger]: () => stepSize(1),
+      }[key]
+      if (run) {
+        event.preventDefault()
+        run()
+        return
+      }
+      const isOnButton = target.closest('button') && (key === 'enter' || key === ' ')
+      if (isOnButton) return
+      if (key === 'enter' || (canDraw && key === keys.chat)) {
+        event.preventDefault()
+        guessBox()?.focus({ preventScroll: true })
+      } else if (!canDraw && !view.choices && event.key.length === 1) {
+        // Focus moves before the browser inserts the letter, so the letter lands in the box.
+        guessBox()?.focus({ preventScroll: true })
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [connection, view, canDraw, isDialogOpen])
+}
+
+const ENDINGS: Record<NonNullable<Ending>, [title: string, text: string]> = {
+  gone: ['This room is closed', 'The link is right, but the room has ended. Ask for a new link, or start your own.'],
+  full: ['This room is full', 'Everyone has a seat already. Try again when someone leaves.'],
+  banned: ["You can't join this room", 'You were removed from it.'],
+  kicked: ['You were kicked', 'The players or the host removed you from this room.'],
+  replaced: ['Open in another tab', 'You are playing this room in another tab or window.'],
+}
+
+function Ended({ ending, connection, code }: { ending: NonNullable<Ending>; connection: Connection; code: string }): JSX.Element {
+  const [title, text] = ENDINGS[ending]
+  return (
+    <main class="notice">
+      <h1>{title}</h1>
+      <p>{text} <code>{code}</code></p>
+      {(ending === 'replaced' || ending === 'full') && (
+        <button class="primary big" onClick={() => connection.resume()}>{ending === 'full' ? 'Try again' : 'Play here instead'}</button>
+      )}
+      {ending !== 'replaced' && <button class="second big" onClick={() => findGame().catch(() => go('/'))}>Find a public game</button>}
+      <button class="second big" onClick={() => go('/')}>Home</button>
+    </main>
+  )
+}

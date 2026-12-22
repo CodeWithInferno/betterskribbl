@@ -1,0 +1,49 @@
+/** Cleaning what people type, and deciding whether a guess is right. */
+
+/** Drops control and direction-changing characters, and halves of broken emoji (Postgres refuses both). */
+export function clean(value: unknown, maxLength: number): string {
+  if (typeof value !== 'string') return ''
+  return value
+    .slice(0, maxLength * 4)
+    .replace(/[\u0000-\u001f\u007f-\u009f\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, maxLength)
+    .toWellFormed()
+}
+
+/** "Crème-brûlée " and "creme brulee" are the same guess. */
+export function normalize(text: string): string {
+  return text
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    // Katakana and hiragana spell the same word.
+    .replace(/[\u30a1-\u30f6]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60))
+    .replace(/ß/g, 'ss')
+    .replace(/ı/g, 'i')
+    .replace(/['’.!?]/g, '')
+    .replace(/[\s\-_]+/g, ' ')
+    .trim()
+}
+
+/** One wrong, missing, extra or swapped letter. Words under 3 letters are never "close". */
+export function isClose(guess: string, word: string): boolean {
+  if (word.length < 3 || guess === word || Math.abs(guess.length - word.length) > 1) return false
+  let start = 0
+  while (start < guess.length && guess[start] === word[start]) start++
+  let g = guess.length
+  let w = word.length
+  while (g > start && w > start && guess[g - 1] === word[w - 1]) {
+    g--
+    w--
+  }
+  const left = g - start
+  const right = w - start
+  if (left <= 1 && right <= 1) return true
+  return left === 2 && right === 2 && guess[start] === word[start + 1] && guess[start + 1] === word[start]
+}
+
+export function isLetter(char: string): boolean {
+  return /[\p{L}\p{N}\p{M}ー]/u.test(char)
+}

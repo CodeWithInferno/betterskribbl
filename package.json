@@ -1,0 +1,34 @@
+{
+  "name": "betterskribbl",
+  "version": "1.0.0",
+  "description": "Open source drawing and guessing game. Rooms that never drop you.",
+  "license": "MIT",
+  "repository": "github:CodeWithInferno/betterskribbl",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "node --watch server/index.ts & vite",
+    "build": "tsc && vite build",
+    "start": "node server/index.ts",
+    "migrate": "node server/migrate.ts"
+  },
+  "dependencies": {
+    "@fontsource-variable/grandstander": "^5.3.1",
+    "@fontsource-variable/nunito": "^5.3.1",
+    "@preact/signals": "^2.12.0",
+    "pg": "^8.23.1",
+    "preact": "^11.3.0",
+    "sirv": "^3.0.2",
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
+    "@types/ws": "^8.18.2",
+    "typescript": "^7.1.2",
+    "vite": "^6.4.6"
+  }
+}

@@ -1,0 +1,79 @@
+import type { JSX } from 'preact'
+
+/** Everything here is drawn by hand as marker strokes: a thick black line under a coloured one. */
+const PATHS = {
+  brush: 'M4 20c3 1 7 0 7-4 0-2-3-4-5-2s0 4-2 6zM10 14C13 9 17 5 20 3c1 1 1 2 0 3-2 3-5 6-9 9',
+  fill: 'M5 11l8-8 8 9-9 8zM5 11c5 1 10 0 15 1M13 3c-3-3-5 0-3 3M4 15c-2 3-2 5 0 5s2-2 0-5z',
+  undo: 'M9 4L4 9l6 5M4 9c8-1 15 0 15 6 0 4-4 5-8 5',
+  clear: 'M4 7c5-1 11-1 16 0M9 6c0-4 6-4 6 0M6 8l1 12c3 1 7 1 10 0l1-12M10 11v6M14 11v6',
+  up: 'M8 11c3-2 3-5 4-8 3 0 3 4 2 7 7-1 7 1 6 5-1 5-3 5-12 5zM8 11H3v9h5',
+  down: 'M8 13c3 2 3 5 4 8 3 0 3-4 2-7 7 1 7-1 6-5-1-5-3-5-12-5zM8 13H3V4h5',
+  settings: 'M12 8.500a3.500 3.500 0 1 0 .1 0zM10.500 2.500h3l.5 3 2.500 1 2.500-1.500 2 2.500-2 2.500.5 2.500 2.500 1-1 3-3-.3-2 2 .3 3-3.300.8-1.500-2.500h-2L7.500 21l-2.700-1.500.7-3L4 14.500l-3-.7.3-3 3-.8 1-2.300L4 5l2.500-1.800 2.500 1.600z',
+  exit: 'M11 4C8 3 5 3 4 4c-1 5-1 11 0 16 2 1 5 1 7 0M15 7l5 5-5 5M20 12H9',
+  send: 'M3 12l18-9-6 18-4-7zM11 14l10-11',
+  link: 'M9 15l6-6M10 7c3-4 6-5 9-2 2 3 1 5-3 8M14 17c-3 4-6 5-9 2-2-3-1-5 3-8',
+  dice: 'M12 2l9 5-1 10-8 5-8-5L3 7zM3 7l9 5 9-5M12 12v10M12 6.500v.01M7 13v.01M8 17v.01M17 14v.01',
+  close: 'M5 5c5 5 9 9 14 14M19 5C14 10 10 14 5 19',
+} as const
+
+export function Icon({ name }: { name: keyof typeof PATHS }): JSX.Element {
+  return (
+    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d={PATHS[name]} />
+    </svg>
+  )
+}
+
+const ink = { stroke: '#111', 'stroke-width': 4, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' } as const
+
+export function Doodle({ name }: { name: 'crown' | 'pencil' }): JSX.Element {
+  return name === 'crown' ? (
+    <svg class="doodle crown" viewBox="0 0 48 36" aria-label="In the lead">
+      <path d="M6 32L3 9l11 8L24 3l9 14 12-9-4 24c-11 2-24 2-35 0z" fill="#ffc531" {...ink} />
+    </svg>
+  ) : (
+    <svg class="doodle pencil" viewBox="0 0 48 48" aria-label="Drawing">
+      <path d="M4 44l4-13L34 5c4-2 9 3 8 7L17 39z" fill="#ff8b1f" {...ink} />
+      <path d="M34 5c4-2 9 3 8 7l-4 4-8-7z" fill="#ff9fd0" {...ink} />
+      <path d="M4 44l4-13 9 8z" fill="#ffd9a3" {...ink} />
+      <path d="M4 44l2-5 3 3z" fill="#111" />
+    </svg>
+  )
+}
+
+const LETTERS: Record<string, [path: string, width: number]> = {
+  b: ['M7 13C8 38 7 60 8 78M8 57C15 40 37 41 36 60 35 81 13 85 8 72', 43],
+  e: ['M7 62c11 0 24-1 26-8C32 41 10 40 8 60c-1 20 18 23 27 11', 41],
+  t: ['M18 21c-1 22-2 44 1 52 3 7 11 6 15 1M5 43c9-2 20-1 29-3', 38],
+  r: ['M8 44c2 12 1 24 1 35M9 57c4-13 14-17 23-11', 35],
+  s: ['M32 47C22 37 7 42 9 52c3 11 23 6 22 18-2 13-19 12-26 4', 39],
+  k: ['M8 13C9 39 8 60 9 79M32 41C25 50 17 56 10 60c9 4 17 12 24 19', 39],
+  i: ['M9 45c1 11 0 23 1 34M9 25l1 1', 19],
+  l: ['M9 13c1 27 0 49 1 66', 19],
+}
+const LOGO = [...'betterskribbl']
+const LOGO_COLORS = ['#fff', '#fff', '#fff', '#fff', '#fff', '#fff', '#ff3b3b', '#ff8b1f', '#ffe11f', '#58e02f', '#1fe5ff', '#5c7cff', '#c04bff']
+
+export function Logo(): JSX.Element {
+  let x = 6
+  const letters = LOGO.map((letter, i) => {
+    const [d, width] = LETTERS[letter]!
+    const at = `translate(${x} ${i % 2 ? 3 : 0}) rotate(${(i % 3) - 1} 20 50)`
+    x += width
+    return { d, at, color: LOGO_COLORS[i] }
+  })
+  const line = { fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' } as const
+  return (
+    <svg class="logo" viewBox={`0 0 ${x + 54} 92`} role="img" aria-label="betterskribbl">
+      <g {...line} stroke="#000" stroke-width="18" opacity=".25" transform="translate(4 4)">{letters.map((l, i) => <path key={i} d={l.d} transform={l.at} />)}</g>
+      <g {...line} stroke="#111" stroke-width="18">{letters.map((l, i) => <path key={i} d={l.d} transform={l.at} />)}</g>
+      <g {...line} stroke-width="9">{letters.map((l, i) => <path key={i} d={l.d} transform={l.at} stroke={l.color} />)}</g>
+      <g transform={`translate(${x} 8) scale(1.1 1.6)`}>
+        <path d="M3 44l5-13L32 5c4-2 9 3 8 7L17 38z" fill="#ff8b1f" {...ink} />
+        <path d="M32 5c4-2 9 3 8 7l-4 4-8-6z" fill="#ff9fd0" {...ink} />
+        <path d="M3 44l5-13 9 7z" fill="#ffd9a3" {...ink} />
+        <path d="M3 44l2-6 4 4z" fill="#111" />
+      </g>
+    </svg>
+  )
+}

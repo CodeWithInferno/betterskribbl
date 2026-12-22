@@ -1,0 +1,265 @@
+/**
+ * The connection to one room. It never gives up by itself: whatever happens to the network, the
+ * tab or the phone, it reconnects to the same room and rebuilds the screen from the server's state.
+ */
+import { batch, signal } from '@preact/signals'
+import {
+  applyOp, OP, type Action, type ChatLine, type ClientMessage, type JoinRefusal, type Op,
+  type ServerMessage, type View,
+} from '../shared/protocol.ts'
+import { forgetSeat, preferences, readSeat, saveSeat } from './storage.ts'
+
+const PONG_WAIT_MS = 2500
+const FLUSH_MS = 30
+const QUIET_CHECK_MS = 10_000
+
+export type Ending = JoinRefusal | 'kicked' | 'replaced' | null
+
+export type CanvasListener = {
+  /** Start over from this list of actions. */
+  reset(actions: Action[]): void
+  /** An op was added; `actions` already includes it. */
+  apply(op: Op): void
+}
+
+export class Connection {
+  readonly view = signal<View | null>(null)
+  readonly chat = signal<ChatLine[]>([])
+  readonly online = signal(false)
+  readonly ending = signal<Ending>(null)
+  /** When the current phase ends, on this device's own clock. */
+  readonly deadline = signal(0)
+  readonly actions: Action[] = []
+  canvas: CanvasListener | null = null
+
+  private readonly code: string
+  private socket: WebSocket | null = null
+  private attempts = 0
+  private retryTimer = 0
+  private pongTimer = 0
+  private flushTimer = 0
+  private lastHeard = 0
+  private stopped = false
+  private queue: Op[] = []
+  /** Every batch drawn this turn, kept so none is lost if the connection drops mid-stroke. */
+  private sent: { n: number; ops: Op[] }[] = []
+  private drawSeq = 0
+  private turn = -1
+  private unsentChat: { id: number; turn: number; text: string }[] = []
+  private lastChatId = 0
+  private readonly quietTimer: number
+
+  constructor(code: string) {
+    this.code = code
+    document.addEventListener('visibilitychange', this.wake)
+    window.addEventListener('pageshow', this.wake)
+    window.addEventListener('focus', this.wake)
+    window.addEventListener('online', this.wake)
+    this.quietTimer = window.setInterval(() => {
+      if (document.visibilityState === 'visible' && Date.now() - this.lastHeard > QUIET_CHECK_MS) this.check()
+    }, QUIET_CHECK_MS)
+    this.open()
+  }
+
+  leave(): void {
+    this.send({ t: 'leave' })
+    forgetSeat(this.code)
+    this.stop()
+  }
+
+  stop(): void {
+    this.stopped = true
+    document.removeEventListener('visibilitychange', this.wake)
+    window.removeEventListener('pageshow', this.wake)
+    window.removeEventListener('focus', this.wake)
+    window.removeEventListener('online', this.wake)
+    clearInterval(this.quietTimer)
+    clearTimeout(this.retryTimer)
+    clearTimeout(this.pongTimer)
+    clearTimeout(this.flushTimer)
+    this.socket?.close()
+  }
+
+  /** After "you opened this room in another tab": take the seat back here. */
+  resume(): void {
+    this.ending.value = null
+    this.attempts = 0
+    this.open()
+  }
+
+  send(message: ClientMessage): boolean {
+    if (this.socket?.readyState !== WebSocket.OPEN) return false
+    this.socket.send(JSON.stringify(message))
+    return true
+  }
+
+  /** Safe to call offline: it is sent as soon as the connection is back. */
+  say(text: string): void {
+    this.lastChatId = Math.max(this.lastChatId + 1, Date.now())
+    const line = { id: this.lastChatId, turn: this.view.value?.turn ?? 0, text }
+    this.unsentChat.push(line)
+    if (this.online.value) this.send({ t: 'chat', ...line })
+  }
+
+  /** Shows on this screen at once; travels in small batches. */
+  draw(op: Op): void {
+    applyOp(this.actions, op)
+    this.canvas?.apply(op)
+    const last = this.queue.at(-1)
+    // Points of one stroke travel together.
+    const isMore = op[0] === OP.points || op[0] === OP.pressed
+    if (isMore && last?.[0] === op[0] && last.length < 1000) last.push(...op.slice(1))
+    else this.queue.push([...op])
+    this.flushTimer ||= window.setTimeout(this.flush, FLUSH_MS)
+  }
+
+  private readonly flush = (): void => {
+    this.flushTimer = 0
+    if (this.queue.length === 0) return
+    const entry = { n: ++this.drawSeq, ops: this.queue }
+    this.queue = []
+    this.sent.push(entry)
+    if (this.online.value) this.send({ t: 'draw', turn: this.turn, ...entry })
+  }
+
+  /** The tab is back, or the network is: find out now, not at the next timeout. */
+  private readonly wake = (): void => {
+    if (this.stopped || this.ending.value || document.visibilityState === 'hidden') return
+    if (this.socket?.readyState === WebSocket.OPEN) this.check()
+    else if (this.socket?.readyState !== WebSocket.CONNECTING) {
+      this.attempts = 0
+      this.open()
+    }
+  }
+
+  private check(): void {
+    if (this.pongTimer || !this.send({ t: 'ping' })) return
+    this.pongTimer = window.setTimeout(() => {
+      this.pongTimer = 0
+      this.open()
+    }, PONG_WAIT_MS)
+  }
+
+  private open(): void {
+    clearTimeout(this.retryTimer)
+    clearTimeout(this.pongTimer)
+    this.pongTimer = 0
+    this.online.value = false
+    const old = this.socket
+    this.socket = null
+    old?.close()
+    if (this.stopped || this.ending.value) return
+
+    const socket = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`)
+    this.socket = socket
+    const giveUp = window.setTimeout(() => socket.readyState === WebSocket.CONNECTING && this.open(), 6000)
+    socket.onopen = () => {
+      clearTimeout(giveUp)
+      const { name, avatar } = preferences.value
+      this.send({ t: 'join', code: this.code, ...readSeat(this.code), name, avatar })
+    }
+    socket.onmessage = (event) => {
+      if (socket !== this.socket) return
+      this.lastHeard = Date.now()
+      clearTimeout(this.pongTimer)
+      this.pongTimer = 0
+      batch(() => this.receive(JSON.parse(event.data) as ServerMessage))
+    }
+    socket.onclose = () => {
+      clearTimeout(giveUp)
+      if (socket !== this.socket) return
+      this.socket = null
+      this.online.value = false
+      if (!this.stopped && !this.ending.value) this.retry()
+    }
+  }
+
+  private retry(): void {
+    clearTimeout(this.retryTimer)
+    const wait = Math.min(4000, 250 * 2 ** this.attempts++) * (0.6 + Math.random() * 0.8)
+    this.retryTimer = window.setTimeout(() => this.open(), wait)
+  }
+
+  private receive(message: ServerMessage): void {
+    switch (message.t) {
+      case 'state':
+        saveSeat(this.code, message.seat)
+        this.attempts = 0
+        this.restore(message)
+        return
+      case 'view':
+        this.setView(message.view)
+        return
+      case 'draw':
+        if (message.turn !== this.turn) return
+        for (const op of message.ops) {
+          applyOp(this.actions, op)
+          this.canvas?.apply(op)
+        }
+        return
+      case 'chat':
+        this.chat.value = [...this.chat.value.slice(-150), message.line]
+        return
+      case 'ack':
+        this.unsentChat = this.unsentChat.filter((line) => line.id !== message.id)
+        return
+      case 'retry':
+        // The room is moving between servers. Closing makes `onclose` ask again shortly.
+        this.socket?.close()
+        return
+      case 'refused':
+        if (message.reason === 'gone') forgetSeat(this.code)
+        this.end(message.reason)
+        return
+      case 'kicked':
+        forgetSeat(this.code)
+        this.end('kicked')
+        return
+      case 'replaced':
+        this.end('replaced')
+        return
+      case 'pong':
+    }
+  }
+
+  private end(why: Ending): void {
+    this.ending.value = why
+    this.socket?.close()
+  }
+
+  private setView(view: View): void {
+    if (view.turn !== this.turn || (this.actions.length > 0 && view.phase !== 'drawing' && view.phase !== 'reveal')) {
+      this.turn = view.turn
+      this.drawSeq = 0
+      this.sent = []
+      this.queue = []
+      this.actions.length = 0
+      this.canvas?.reset(this.actions)
+    }
+    this.deadline.value = performance.now() + view.remainMs
+    this.view.value = view
+  }
+
+  private restore(message: Extract<ServerMessage, { t: 'state' }>): void {
+    this.setView(message.view)
+    this.chat.value = message.chat
+    this.actions.length = 0
+    this.actions.push(...message.actions)
+
+    const mine = message.view.drawerId === message.view.me && message.view.phase === 'drawing'
+    if (mine) {
+      // Strokes the server never received: put them back on top and send them again.
+      this.flush()
+      const missing = this.sent.filter((entry) => entry.n > message.drawSeq)
+      for (const { ops } of missing) for (const op of ops) applyOp(this.actions, op)
+      this.drawSeq = Math.max(this.drawSeq, message.drawSeq)
+      for (let i = 0; i < missing.length; i += 40) {
+        const part = missing.slice(i, i + 40)
+        this.send({ t: 'draw', turn: this.turn, n: part.at(-1)!.n, ops: part.flatMap((entry) => entry.ops) })
+      }
+    }
+    this.online.value = true
+    this.canvas?.reset(this.actions)
+    for (const line of this.unsentChat) this.send({ t: 'chat', ...line })
+  }
+}

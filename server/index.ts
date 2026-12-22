@@ -1,0 +1,238 @@
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
+import { existsSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import sirv from 'sirv'
+import { WebSocketServer, type WebSocket } from 'ws'
+import { LANGUAGES, type Avatar, type ClientMessage, type Language, type ServerMessage } from '../shared/protocol.ts'
+import { Database } from './db.ts'
+import { RateLimit, TokenBucket } from './limits.ts'
+import { isCode, Registry } from './registry.ts'
+import type { Player, Room } from './room.ts'
+
+const PORT = Number(process.env.PORT ?? 3100)
+/** How many proxies in front of this server add to X-Forwarded-For. 0 = none, use the socket. */
+const PROXY_HOPS = Number(process.env.PROXY_HOPS ?? 0)
+const HEARTBEAT_MS = 12_000
+/** A browser this far behind gets dropped; it reconnects and receives the current state instead. */
+const MAX_BUFFERED_BYTES = 1_000_000
+
+const database = process.env.DATABASE_URL ? new Database(process.env.DATABASE_URL) : null
+if (!database) console.warn('DATABASE_URL is not set: rooms will not survive a restart')
+const registry = new Registry(database)
+
+const newRooms = new RateLimit(20, 60_000)
+const joins = new RateLimit(120, 60_000)
+const openSockets = new Map<string, number>()
+const MAX_SOCKETS_PER_IP = 80
+
+function ipOf(request: IncomingMessage): string {
+  const direct = request.socket.remoteAddress ?? 'unknown'
+  if (PROXY_HOPS === 0) return direct
+  const chain = String(request.headers['x-forwarded-for'] ?? '').split(',').map((x) => x.trim()).filter(Boolean)
+  return chain.at(-PROXY_HOPS) ?? direct
+}
+
+function isSameOrigin(request: IncomingMessage): boolean {
+  const origin = request.headers.origin
+  if (!origin) return true
+  try {
+    const host = new URL(origin).host
+    return host === request.headers.host || host === request.headers['x-forwarded-host']
+  } catch {
+    return false
+  }
+}
+
+// ---------------------------------------------------------------- http
+
+const dist = fileURLToPath(new URL('../dist', import.meta.url))
+const files = existsSync(dist)
+  ? sirv(dist, {
+      single: true,
+      setHeaders: (response, path) => {
+        response.setHeader('Cache-Control', path.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache')
+      },
+    })
+  : null
+
+function reply(response: ServerResponse, status: number, body: unknown): void {
+  response.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
+  response.end(JSON.stringify(body))
+}
+
+async function readJson(request: IncomingMessage): Promise<Record<string, unknown>> {
+  let text = ''
+  for await (const chunk of request) {
+    text += chunk
+    if (text.length > 4000) throw new Error('too large')
+  }
+  const body: unknown = JSON.parse(text)
+  if (typeof body !== 'object' || body === null) throw new Error('not an object')
+  return body as Record<string, unknown>
+}
+
+async function api(request: IncomingMessage, response: ServerResponse, path: string): Promise<void> {
+  if (path === '/api/health') return reply(response, registry.isClosing ? 503 : 200, { ok: !registry.isClosing, ...registry.counts })
+  const makesRoom = path === '/api/rooms' || path === '/api/play'
+  if (request.method !== 'POST' || !makesRoom) return reply(response, 404, { error: 'not found' })
+  if (!isSameOrigin(request)) return reply(response, 403, { error: 'forbidden' })
+  const ip = ipOf(request)
+  if (!newRooms.allow(ip)) return reply(response, 429, { error: 'slow down' })
+  let body: Record<string, unknown>
+  try {
+    body = await readJson(request)
+  } catch {
+    return reply(response, 400, { error: 'bad request' })
+  }
+  const language = (Object.hasOwn(LANGUAGES, String(body.language)) ? body.language : 'en') as Language
+  if (path === '/api/play') {
+    const code = registry.matchPublic(language, ip)
+    return code ? reply(response, 200, { code }) : reply(response, 503, { error: 'busy' })
+  }
+  const created = registry.createPrivate(String(body.name ?? ''), body.avatar as Avatar, language, ip)
+  return created ? reply(response, 200, created) : reply(response, 503, { error: 'busy' })
+}
+
+const server = createServer((request, response) => {
+  const path = (request.url ?? '/').split('?')[0]!
+  response.setHeader('X-Content-Type-Options', 'nosniff')
+  response.setHeader('X-Frame-Options', 'DENY')
+  response.setHeader('Referrer-Policy', 'same-origin')
+  response.setHeader(
+    'Content-Security-Policy',
+    "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' ws: wss:; frame-ancestors 'none'; base-uri 'none'",
+  )
+  if (path.startsWith('/api/')) {
+    api(request, response, path).catch((error) => {
+      console.error('api failed:', error)
+      if (!response.headersSent) reply(response, 500, { error: 'server error' })
+    })
+  } else if (files) files(request, response)
+  else reply(response, 404, { error: 'run npm run build first' })
+})
+
+// ---------------------------------------------------------------- game connections
+
+const sockets = new WebSocketServer({ noServer: true, maxPayload: 128 * 1024 })
+const alive = new WeakSet<WebSocket>()
+
+server.on('upgrade', (request, socket, head) => {
+  const ip = ipOf(request)
+  const refused = request.url !== '/ws' || !isSameOrigin(request) || (openSockets.get(ip) ?? 0) >= MAX_SOCKETS_PER_IP
+  if (refused) {
+    socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n')
+    return
+  }
+  // Strokes are many tiny packets: send each at once instead of letting the system collect them.
+  if ('setNoDelay' in socket) (socket as import('node:net').Socket).setNoDelay(true)
+  sockets.handleUpgrade(request, socket, head, (ws) => connected(ws, ip))
+})
+
+function connected(ws: WebSocket, ip: string): void {
+  openSockets.set(ip, (openSockets.get(ip) ?? 0) + 1)
+  alive.add(ws)
+  let room: Room | null = null
+  let seatId = ''
+  let isJoining = false
+  let hasLeft = false
+  const messages = new TokenBucket(80, 60)
+  const chats = new TokenBucket(10, 3)
+
+  const player: Player = {
+    send(message: ServerMessage): void {
+      if (ws.readyState !== ws.OPEN) return
+      if (ws.bufferedAmount > MAX_BUFFERED_BYTES) return ws.terminate()
+      ws.send(JSON.stringify(message))
+    },
+    close(): void {
+      ws.close()
+    },
+  }
+
+  async function join(message: Extract<ClientMessage, { t: 'join' }>): Promise<void> {
+    if (room || isJoining) return
+    if (!isCode(message.code)) return player.send({ t: 'refused', reason: 'gone' })
+    if (!joins.allow(ip)) return player.send({ t: 'retry' })
+    isJoining = true
+    const found = await registry.find(message.code)
+    isJoining = false
+    if (ws.readyState !== ws.OPEN) return
+    if (found === 'busy') return player.send({ t: 'retry' })
+    if (found === 'gone') return player.send({ t: 'refused', reason: 'gone' })
+    const seat = typeof message.seat === 'string' ? message.seat.slice(0, 64) : null
+    const result = found.join({ seat, firm: message.firm === true, name: message.name, avatar: message.avatar, ip }, player, Date.now())
+    if (result === 'full' || result === 'banned') return player.send({ t: 'refused', reason: result })
+    room = found
+    seatId = result
+  }
+
+  ws.on('pong', () => alive.add(ws))
+  ws.on('error', () => ws.terminate())
+  ws.on('message', (raw) => {
+    alive.add(ws)
+    // Only a script sends this fast; a real browser is held far below by its own batching.
+    if (!messages.take()) return ws.close(1008, 'too many messages')
+    let message: ClientMessage
+    try {
+      message = JSON.parse(String(raw))
+    } catch {
+      return ws.close(1003, 'not json')
+    }
+    if (typeof message !== 'object' || message === null) return
+    try {
+      if (message.t === 'ping') player.send({ t: 'pong' })
+      else if (message.t === 'join') join(message).catch((error) => {
+        console.error('join failed:', error)
+        ws.close()
+      })
+      else if (room && !hasLeft) {
+        if (message.t === 'chat' && !chats.take()) {
+          player.send({ t: 'ack', id: Number(message.id) || 0 })
+          const line = { kind: 'info', from: null, name: '', text: 'Too fast, that one was not sent', inside: false } as const
+          return player.send({ t: 'chat', line: { id: -Date.now(), ...line } })
+        }
+        room.handle(seatId, message, Date.now())
+        if (message.t === 'leave') {
+          hasLeft = true
+          ws.close()
+        }
+      }
+    } catch (error) {
+      console.error('message failed:', message.t, error)
+    }
+  })
+  ws.on('close', () => {
+    const left = (openSockets.get(ip) ?? 1) - 1
+    if (left > 0) openSockets.set(ip, left)
+    else openSockets.delete(ip)
+    room?.disconnected(seatId, player, Date.now())
+  })
+}
+
+const heartbeat = setInterval(() => {
+  for (const ws of sockets.clients) {
+    if (!alive.has(ws)) ws.terminate()
+    else {
+      alive.delete(ws)
+      ws.ping()
+    }
+  }
+}, HEARTBEAT_MS)
+
+// ---------------------------------------------------------------- start and stop
+
+/** Save every room first, then drop connections: browsers reconnect to the next server and go on. */
+async function stop(): Promise<void> {
+  if (registry.isClosing) return
+  console.log('stopping, handing over', registry.counts)
+  clearInterval(heartbeat)
+  await Promise.race([registry.close(), new Promise((r) => setTimeout(r, 8000))])
+  for (const ws of sockets.clients) ws.close(1012, 'restarting')
+  server.close()
+  await database?.close().catch(() => {})
+  setTimeout(() => process.exit(0), 500)
+}
+process.on('SIGTERM', () => void stop())
+process.on('SIGINT', () => void stop())
+
+server.listen(PORT, () => console.log(`listening on http://localhost:${PORT}`))
