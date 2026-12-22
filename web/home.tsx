@@ -6,6 +6,7 @@ import { Icon, Logo } from './icons.tsx'
 import { GAME_SERVER, go, newRoom } from './route.ts'
 import { preferences, roomLeft, saveSeat, setPreferences } from './storage.ts'
 
+const ANSWER_WAIT_MS = 6000
 /** Top to bottom, so each pair of arrows sits beside what it changes. `part` is its place in `Avatar`. */
 const ARROWS = [{ label: 'Hat', part: 3 }, { label: 'Eyes', part: 1 }, { label: 'Mouth', part: 2 }, { label: 'Colour', part: 0 }]
 
@@ -56,26 +57,30 @@ export async function findGame(): Promise<void> {
   go(`/r/${code}`, true)
 }
 
+/** Asks twice before giving up: a request can get lost on the way, and nobody should watch a grey button for it. */
 async function post(path: string, body: unknown): Promise<{ code: string; seat: string }> {
-  const response = await fetch(GAME_SERVER + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+  const ask = (): Promise<Response> => fetch(GAME_SERVER + path, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(ANSWER_WAIT_MS),
+  })
+  const response = await ask().catch(ask)
   if (!response.ok) throw new Error(response.status === 429 ? 'Too many rooms at once. Wait a minute.' : 'The server is busy. Try again.')
   return response.json()
 }
 
 export function Home(): JSX.Element {
-  const [busy, setBusy] = useState(false)
+  const [busy, setBusy] = useState<'play' | 'create' | null>(null)
   const [problem, setProblem] = useState('')
   const [code, setCode] = useState('')
   const { name, avatar, language } = preferences.value
 
-  async function run(work: () => Promise<void>): Promise<void> {
-    setBusy(true)
+  async function run(what: 'play' | 'create', work: () => Promise<void>): Promise<void> {
+    setBusy(what)
     setProblem('')
     try {
       await work()
     } catch (error) {
-      setProblem(error instanceof TypeError ? 'No connection. Check your internet.' : (error as Error).message)
-      setBusy(false)
+      setProblem(error instanceof TypeError || error instanceof DOMException ? 'No answer. Check your internet and try again.' : (error as Error).message)
+      setBusy(null)
     }
   }
   const create = async (): Promise<void> => {
@@ -88,10 +93,10 @@ export function Home(): JSX.Element {
     <main class="home">
       <Logo />
       <Lineup />
-      <form class="card" onSubmit={(e) => { e.preventDefault(); void run(findGame) }}>
+      <form class="card" onSubmit={(e) => { e.preventDefault(); void run('play', findGame) }}>
         <ProfileEditor />
-        <button class="primary big" type="submit" disabled={busy}>Play!</button>
-        <button class="second big" type="button" disabled={busy} onClick={() => void run(create)}>Create Private Room</button>
+        <button class="primary big" type="submit" disabled={busy !== null}>{busy === 'play' ? 'Finding a game…' : 'Play!'}</button>
+        <button class="second big" type="button" disabled={busy !== null} onClick={() => void run('create', create)}>{busy === 'create' ? 'Opening your room…' : 'Create Private Room'}</button>
         {problem && <p class="problem" role="alert">{problem}</p>}
       </form>
       <form class="join-code" onSubmit={(e) => { e.preventDefault(); if (code.trim()) go(`/r/${code.trim().toUpperCase()}`) }}>
