@@ -105,6 +105,8 @@ export function Board({ connection, canDraw }: { connection: Connection; canDraw
       <canvas
         ref={canvas}
         aria-label="Drawing"
+        // iPhones start selecting text after a long press unless the touch itself is refused.
+        onTouchStart={(event) => canDraw && event.preventDefault()}
         onPointerDown={down}
         onPointerMove={move}
         onPointerUp={up}
