@@ -5,5 +5,5 @@
     "verbatimModuleSyntax": true, "noEmit": true, "strict": true, "noUnusedLocals": true,
     "skipLibCheck": true, "jsx": "react-jsx", "jsxImportSource": "preact", "types": ["node", "vite/client"]
   },
-  "include": ["server", "shared", "web"]
+  "include": ["api", "server", "shared", "web"]
 }

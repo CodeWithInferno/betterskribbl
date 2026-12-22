@@ -127,7 +127,7 @@ export type ReportReason = 'chat' | 'spam' | 'drawing' | 'name' | 'cheating'
 
 export type ClientMessage =
   /** `firm` = this tab already owned the seat, so take it back even if it still looks connected. */
-  | { t: 'join'; code: string; seat: string | null; firm: boolean; name: string; avatar: Avatar }
+  | { t: 'join'; code: string; seat: string | null; firm: boolean; name: string; avatar: Avatar; knocks: number }
   | { t: 'leave' }
   | { t: 'ping' }
   | { t: 'settings'; patch: Partial<Settings> }
@@ -156,8 +156,9 @@ export type ServerMessage =
   | { t: 'refused'; reason: JoinRefusal }
   | { t: 'kicked' }
   | { t: 'replaced' }
-  /** The room is safe but this server cannot serve it this second. Ask again shortly. */
-  | { t: 'retry' }
+  /** The room is safe but this server cannot serve it this second. Ask again shortly.
+   * `soon` = another server has it, and the next connection may well reach that one: knock at once. */
+  | { t: 'retry'; soon: boolean }
 
 const segmenter = new Intl.Segmenter()
 /** Characters as people count them: "é" and "कि" are one each. Blanks and hints use these. */

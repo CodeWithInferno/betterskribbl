@@ -2,7 +2,7 @@
 import { randomInt } from 'node:crypto'
 import type { Avatar, Language } from '../shared/protocol.ts'
 import { Database } from './db.ts'
-import { hashSecret, newRoomState, Room, type RoomEffects } from './room.ts'
+import { hashSecret, newRoomState, Room, type RoomEffects, type RoomState } from './room.ts'
 import { STARTER_WORDS } from './words/index.ts'
 
 // No 0/O, 1/I/L or vowels: easy to read out loud, and no accidental words.
@@ -20,6 +20,10 @@ export const isCode = (code: unknown): code is string =>
 
 export class Registry {
   isClosing = false
+  /** On Vercel this process sleeps when nobody is connected, and the next player may reach another
+   * one. So there a room with nobody in it is put back in the database at once, for anyone to take. */
+  private readonly putsBack: boolean
+  private readonly puttingBack = new Map<string, Promise<void>>()
   private readonly db: Database | null
   private readonly rooms = new Map<string, Room>()
   private readonly loading = new Map<string, Promise<Room | 'busy' | 'gone'>>()
@@ -29,12 +33,13 @@ export class Registry {
   private words: Record<string, string[]> = STARTER_WORDS
   private saving: Promise<void> = Promise.resolve()
 
-  constructor(db: Database | null) {
+  constructor(db: Database | null, putsBack = false) {
     this.db = db
+    this.putsBack = putsBack && db !== null
     this.timers = [
       setInterval(() => this.tick(), TICK_MS),
       setInterval(() => void this.save(), SAVE_MS),
-      setInterval(() => void this.attempt('renew leases', () => db?.renewLeases()), LEASE_MS),
+      setInterval(() => void this.attempt('renew leases', () => this.renewLeases()), LEASE_MS),
       setInterval(() => void this.refresh(), WORDS_MS),
     ]
     void this.refresh()
@@ -47,34 +52,66 @@ export class Registry {
   }
 
   /** The room with exactly this code, from memory or from the database. Never a different one. */
-  async find(code: string): Promise<Room | 'busy' | 'gone'> {
+  async find(code: string, force = false): Promise<Room | 'busy' | 'gone'> {
+    await this.puttingBack.get(code)
     const here = this.rooms.get(code)
     if (here) return here
     if (this.isClosing) return 'busy'
     if (!this.db || this.deleted.has(code)) return 'gone'
     let loading = this.loading.get(code)
     if (!loading) {
-      loading = this.load(code, this.db).finally(() => this.loading.delete(code))
+      loading = this.load(code, this.db, force && this.putsBack).finally(() => this.loading.delete(code))
       this.loading.set(code, loading)
     }
     return loading
   }
 
-  createPrivate(name: string, avatar: Avatar, language: Language, ip: string): { code: string; seat: string } | null {
+  async createPrivate(name: string, avatar: Avatar, language: Language, ip: string): Promise<{ code: string; seat: string } | null> {
     const room = this.create(false, language)
-    return room && { code: room.state.code, seat: room.reserveCreator(name, avatar, ip, Date.now()) }
+    if (!room) return null
+    const seat = room.reserveCreator(name, avatar, ip, Date.now())
+    await this.putBack(room)
+    return { code: room.state.code, seat }
+  }
+
+  /** Call when someone left: an empty room must not wait here for a player who arrives elsewhere. */
+  async putBack(room: Room): Promise<void> {
+    const { code } = room.state
+    if (!this.putsBack || !this.db || this.isClosing || room.onlineCount > 0 || this.rooms.get(code) !== room) return
+    this.rooms.delete(code)
+    this.unsaved.delete(code)
+    const work = this.saving.then(async () => {
+      const isSaved = await this.attempt('put room back', () => this.db!.saveRooms([room.snapshot(Date.now(), true)], true))
+      if (!isSaved) this.rooms.set(code, room)
+      this.puttingBack.delete(code)
+    })
+    this.puttingBack.set(code, work)
+    return work
   }
 
   /** Never `not`: whoever just left a room does not want it back.
    * The fullest public room with space, so people meet instead of each waiting alone. */
-  matchPublic(language: Language, ip: string, not: unknown): string | null {
+  async matchPublic(language: Language, ip: string, not: unknown): Promise<string | null> {
     let best: Room | null = null
     for (const room of this.rooms.values()) {
       if (!room.state.isPublic || room.state.settings.language !== language) continue
       if (room.state.code === not || !room.hasFreeSeat() || room.isBanned(null, hashSecret(ip), Date.now())) continue
       if (!best || room.onlineCount > best.onlineCount) best = room
     }
-    return (best ?? this.create(true, language))?.state.code ?? null
+    if (best) return best.state.code
+    if (this.putsBack) {
+      const now = Date.now()
+      const isBanned = (bans: RoomState['bans']): boolean => bans.some((b) => b.ipHash === hashSecret(ip) && (b.until === null || b.until > now))
+      let elsewhere: string | undefined
+      await this.attempt('find public room', async () => {
+        const open = await this.db!.openPublicRooms(language)
+        elsewhere = open.find((x) => x.code !== not && !isBanned(x.bans))?.code
+      })
+      if (elsewhere) return elsewhere
+    }
+    const room = this.create(true, language)
+    if (room) await this.putBack(room)
+    return room?.state.code ?? null
   }
 
   /** Hands every room over, drawing included, so the next server continues where this one stopped. */
@@ -99,9 +136,29 @@ export class Registry {
     return room
   }
 
-  private async load(code: string, db: Database): Promise<Room | 'busy' | 'gone'> {
+  /** Never during a save: a room that is just being saved for the first time would look lost. */
+  private renewLeases(): Promise<void> {
+    const work = this.saving.then(async () => {
+      const mine = [...this.rooms.keys()].filter((code) => !this.unsaved.has(code))
+      if (!this.db || this.rooms.size === 0) return
+      const kept = await this.db.renewLeases()
+      for (const code of mine) if (!kept.has(code)) this.letGo(code)
+    })
+    this.saving = work.catch(() => {})
+    return work
+  }
+
+  private letGo(code: string): void {
+    console.error('room', code, 'is owned by another server, letting it go')
+    const room = this.rooms.get(code)
+    this.rooms.delete(code)
+    this.unsaved.delete(code)
+    room?.letGo()
+  }
+
+  private async load(code: string, db: Database, force: boolean): Promise<Room | 'busy' | 'gone'> {
     try {
-      const state = await db.claimRoom(code)
+      const state = await db.claimRoom(code, force)
       if (typeof state === 'string') return state
       if (this.isClosing) return 'busy'
       const room = new Room(state, this.effectsFor(code), Date.now())
@@ -163,11 +220,7 @@ export class Registry {
       const states = batch.flatMap((code) => this.rooms.get(code)?.snapshot(now, release) ?? [])
       const done = await this.attempt('save rooms', async () => {
         if (states.length === 0) return
-        for (const code of await db.saveRooms(states, release)) {
-          console.error('room', code, 'is owned by another server, letting it go')
-          this.rooms.get(code)?.letGo()
-          this.rooms.delete(code)
-        }
+        for (const code of await db.saveRooms(states, release)) this.letGo(code)
       })
       if (!done) for (const code of batch) this.unsaved.add(code)
     }

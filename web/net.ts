@@ -42,6 +42,7 @@ export class Connection {
   private readonly code: string
   private socket: WebSocket | null = null
   private attempts = 0
+  private knocks = 0
   private retryTimer = 0
   private pongTimer = 0
   private flushTimer = 0
@@ -198,7 +199,7 @@ export class Connection {
     socket.onopen = () => {
       clearTimeout(giveUp)
       const { name, avatar } = preferences.value
-      this.send({ t: 'join', code: this.code, ...readSeat(this.code), name, avatar })
+      this.send({ t: 'join', code: this.code, knocks: this.knocks, ...readSeat(this.code), name, avatar })
     }
     socket.onmessage = (event) => {
       if (socket !== this.socket) return
@@ -218,7 +219,8 @@ export class Connection {
 
   private retry(): void {
     clearTimeout(this.retryTimer)
-    const wait = Math.min(2500, 250 * 2 ** this.attempts++) * (0.6 + Math.random() * 0.8)
+    const first = this.knocks > 0 ? 60 : 250
+    const wait = Math.min(2500, first * 2 ** this.attempts++) * (0.6 + Math.random() * 0.8)
     this.retryTimer = window.setTimeout(() => this.open(), wait)
   }
 
@@ -226,7 +228,7 @@ export class Connection {
     switch (message.t) {
       case 'state':
         saveSeat(this.code, message.seat)
-        this.attempts = 0
+        this.attempts = this.knocks = 0
         this.restore(message)
         return
       case 'view':
@@ -247,6 +249,10 @@ export class Connection {
         return
       case 'retry':
         // The room is moving between servers. Closing makes `onclose` ask again shortly.
+        if (message.soon) {
+          this.knocks++
+          this.attempts = 0
+        }
         this.socket?.close()
         return
       case 'refused':

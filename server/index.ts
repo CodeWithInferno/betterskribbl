@@ -1,27 +1,34 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { waitUntil } from '@vercel/functions'
 import sirv from 'sirv'
 import { WebSocketServer, type WebSocket } from 'ws'
 import { LANGUAGES, type Avatar, type ClientMessage, type Language, type ServerMessage } from '../shared/protocol.ts'
-import { Database } from './db.ts'
+import { Database, SERVER_ID } from './db.ts'
 import { RateLimit, TokenBucket } from './limits.ts'
 import { isCode, Registry } from './registry.ts'
 import type { Player, Room } from './room.ts'
 
 const PORT = Number(process.env.PORT ?? 3100)
 /** How many proxies in front of this server add to X-Forwarded-For. 0 = none, use the socket. */
-const PROXY_HOPS = Number(process.env.PROXY_HOPS ?? 0)
+const PROXY_HOPS = Number(process.env.PROXY_HOPS ?? (process.env.VERCEL ? 1 : 0))
 const HEARTBEAT_MS = 12_000
 /** A browser this far behind gets dropped; it reconnects and receives the current state instead. */
 const MAX_BUFFERED_BYTES = 1_000_000
 
 const database = process.env.DATABASE_URL ? new Database(process.env.DATABASE_URL) : null
 if (!database) console.warn('DATABASE_URL is not set: rooms will not survive a restart')
-const registry = new Registry(database)
+/** Vercel runs this file as a function. It ends every connection after 5 minutes; closing a little
+ * earlier ourselves lets the browser come straight back without noticing. */
+const IS_VERCEL = Boolean(process.env.VERCEL)
+const LONGEST_CONNECTION_MS = IS_VERCEL ? 285_000 : Infinity
+const registry = new Registry(database, IS_VERCEL)
 
 const newRooms = new RateLimit(20, 60_000)
-const joins = new RateLimit(120, 60_000)
+// On Vercel one entrance can take many knocks, see `retry` in the protocol.
+const joins = new RateLimit(process.env.VERCEL ? 1200 : 120, 60_000)
+const KNOCKS_BEFORE_TAKING_OVER = 15
 const openSockets = new Map<string, number>()
 const MAX_SOCKETS_PER_IP = 80
 
@@ -75,7 +82,7 @@ async function readJson(request: IncomingMessage): Promise<Record<string, unknow
 }
 
 async function api(request: IncomingMessage, response: ServerResponse, path: string): Promise<void> {
-  if (path === '/api/health') return reply(response, registry.isClosing ? 503 : 200, { ok: !registry.isClosing, ...registry.counts })
+  if (path === '/api/health') return reply(response, registry.isClosing ? 503 : 200, { ok: !registry.isClosing, server: SERVER_ID.slice(0, 8), connections: sockets.clients.size, ...registry.counts })
   const makesRoom = path === '/api/rooms' || path === '/api/play'
   if (request.method !== 'POST' || !makesRoom) return reply(response, 404, { error: 'not found' })
   if (!isOurs(request)) return reply(response, 403, { error: 'forbidden' })
@@ -89,10 +96,10 @@ async function api(request: IncomingMessage, response: ServerResponse, path: str
   }
   const language = (Object.hasOwn(LANGUAGES, String(body.language)) ? body.language : 'en') as Language
   if (path === '/api/play') {
-    const code = registry.matchPublic(language, ip, body.not)
+    const code = await registry.matchPublic(language, ip, body.not)
     return code ? reply(response, 200, { code }) : reply(response, 503, { error: 'busy' })
   }
-  const created = registry.createPrivate(String(body.name ?? ''), body.avatar as Avatar, language, ip)
+  const created = await registry.createPrivate(String(body.name ?? ''), body.avatar as Avatar, language, ip)
   return created ? reply(response, 200, created) : reply(response, 503, { error: 'busy' })
 }
 
@@ -150,6 +157,11 @@ function connected(ws: WebSocket, ip: string): void {
   // Faster than people type, too slow for a script that tries every word.
   const chats = new TokenBucket(6, 1)
 
+  // Vercel puts the process to sleep after the last connection, but not before this promise is done.
+  let finished = (): void => {}
+  waitUntil(new Promise<void>((done) => (finished = done)))
+  const tooLong = LONGEST_CONNECTION_MS < Infinity ? setTimeout(() => ws.close(1012, 'reconnect'), LONGEST_CONNECTION_MS * (0.8 + Math.random() * 0.2)) : undefined
+
   const player: Player = {
     send(message: ServerMessage): void {
       if (ws.readyState !== ws.OPEN) return
@@ -164,12 +176,12 @@ function connected(ws: WebSocket, ip: string): void {
   async function join(message: Extract<ClientMessage, { t: 'join' }>): Promise<void> {
     if (room || isJoining) return
     if (!isCode(message.code)) return player.send({ t: 'refused', reason: 'gone' })
-    if (!joins.allow(ip)) return player.send({ t: 'retry' })
+    if (!joins.allow(ip)) return player.send({ t: 'retry', soon: false })
     isJoining = true
-    const found = await registry.find(message.code)
+    const found = await registry.find(message.code, message.knocks > KNOCKS_BEFORE_TAKING_OVER)
     isJoining = false
     if (ws.readyState !== ws.OPEN) return
-    if (found === 'busy') return player.send({ t: 'retry' })
+    if (found === 'busy') return player.send({ t: 'retry', soon: IS_VERCEL && !registry.isClosing })
     if (found === 'gone') return player.send({ t: 'refused', reason: 'gone' })
     const seat = typeof message.seat === 'string' ? message.seat.slice(0, 64) : null
     const result = found.join({ seat, firm: message.firm === true, name: message.name, avatar: message.avatar, ip }, player, Date.now())
@@ -217,7 +229,10 @@ function connected(ws: WebSocket, ip: string): void {
     const left = (openSockets.get(ip) ?? 1) - 1
     if (left > 0) openSockets.set(ip, left)
     else openSockets.delete(ip)
+    clearTimeout(tooLong)
     room?.disconnected(seatId, player, Date.now())
+    const saved = room ? registry.putBack(room) : Promise.resolve()
+    void saved.finally(finished)
   })
 }
 
@@ -247,4 +262,5 @@ async function stop(): Promise<void> {
 process.on('SIGTERM', () => void stop())
 process.on('SIGINT', () => void stop())
 
-server.listen(PORT, () => console.log(`listening on http://localhost:${PORT}`))
+if (!IS_VERCEL) server.listen(PORT, () => console.log(`listening on http://localhost:${PORT}`))
+export default server

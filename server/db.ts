@@ -5,7 +5,7 @@ import type { Action, Language, ReportReason } from '../shared/protocol.ts'
 import type { RoomState } from './room.ts'
 
 /** This running server. A room row names the server that owns it. */
-const SERVER_ID = randomUUID()
+export const SERVER_ID = randomUUID()
 const LEASE = `interval '10 seconds'`
 
 export type MatchResult = {
@@ -51,13 +51,14 @@ export class Database {
     this.pool = createPool(url)
   }
 
-  /** Takes a saved room over. `busy` = another server still owns it, ask again shortly. */
-  async claimRoom(code: string): Promise<RoomState | 'busy' | 'gone'> {
+  /** Takes a saved room over. `busy` = another server still owns it, ask again shortly.
+   * With `force` it is taken anyway; the other server notices at its next save or lease renewal. */
+  async claimRoom(code: string, force = false): Promise<RoomState | 'busy' | 'gone'> {
     const claimed = await this.pool.query(
       `update rooms set owner = $2, lease_until = now() + ${LEASE}
-       where code = $1 and (owner is null or owner = $2 or lease_until < now())
+       where code = $1 and (owner is null or owner = $2 or lease_until < now() or $3)
        returning state`,
-      [code, SERVER_ID],
+      [code, SERVER_ID, force],
     )
     if (claimed.rows[0]) return claimed.rows[0].state as RoomState
     const exists = await this.pool.query('select 1 from rooms where code = $1', [code])
@@ -85,8 +86,22 @@ export class Database {
     return states.filter((s) => !ok.has(s.code)).map((s) => s.code)
   }
 
-  async renewLeases(): Promise<void> {
-    await this.pool.query(`update rooms set lease_until = now() + ${LEASE} where owner = $1`, [SERVER_ID])
+  /** Returns the codes of the rooms this server still owns. */
+  async renewLeases(): Promise<Set<string>> {
+    const kept = await this.pool.query(`update rooms set lease_until = now() + ${LEASE} where owner = $1 returning code`, [SERVER_ID])
+    return new Set(kept.rows.map((r) => r.code as string))
+  }
+
+  /** Public rooms with people and space on any server, the fullest first. */
+  async openPublicRooms(language: Language): Promise<{ code: string; bans: RoomState['bans'] }[]> {
+    const found = await this.pool.query(
+      `select code, state->'bans' as bans from rooms
+       where is_public and owner is not null and lease_until > now() and state->'settings'->>'language' = $1
+         and players between 1 and (state->'settings'->>'maxPlayers')::int - 1
+       order by players desc limit 10`,
+      [language],
+    )
+    return found.rows
   }
 
   async deleteRooms(codes: string[]): Promise<void> {

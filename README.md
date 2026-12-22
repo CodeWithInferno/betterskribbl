@@ -56,7 +56,7 @@ browser  <— WebSocket —>  Node server (rooms in memory)  — every 3 s —> 
 2. Run the `Dockerfile` on any host that supports WebSockets, with `DATABASE_URL` set. Health check: `/api/health`.
 3. Run **one instance**. Rooms live in its memory, and players in one room must reach the same instance. The host must send SIGTERM and wait about 10 seconds, so rooms are handed over. One process carried 300 full rooms (2,400 players, every drawer drawing) at under half a processor core on a laptop.
 
-The website alone can live on Vercel (`vercel.json` is ready): set `VITE_GAME_SERVER=https://your-game-server` there and `ALLOWED_ORIGINS=https://your-website` on the game server. The game server itself cannot run on Vercel Functions: players of one room may land on different instances, and connections end after a few minutes.
+**On Vercel** everything works from this repo with only `DATABASE_URL` set (Supabase: Connect > Transaction pooler). Vercel spreads players over several servers, so a browser knocks again until it reaches the one that has its room, and after a few seconds the server that answers takes the room over. Connections are renewed every few minutes. For real traffic one always-on server is faster and cheaper: keep the website on Vercel, set `VITE_GAME_SERVER=https://your-game-server` there and `ALLOWED_ORIGINS=https://your-website` on the game server.
 
 Words can be added or switched off in the `words` table. Player reports arrive in `reports`.
 
