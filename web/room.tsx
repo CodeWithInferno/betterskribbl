@@ -6,6 +6,7 @@ import { ChatLog, GuessBox } from './chat.tsx'
 import { Dialog, PlayerDialog, SettingsDialog } from './dialog.tsx'
 import { Gallery } from './gallery.tsx'
 import { findGame } from './home.tsx'
+import { Boil } from './boil.tsx'
 import { Icon, Logo } from './icons.tsx'
 import { Connection, type Ending } from './net.ts'
 import { Overlay } from './overlay.tsx'
@@ -133,6 +134,14 @@ function Game({ connection, view }: { connection: Connection; view: View }): JSX
 
 const guessBox = (): HTMLInputElement | null => document.querySelector<HTMLInputElement>('#guess')
 
+const CLOCK = (
+  <g>
+    <path d="M14 57l6-7M50 57l-6-7M32 11V6M27 5h11" fill="none" stroke="#111" stroke-width="4.500" stroke-linecap="round" />
+    <path d="M6 19C3 10 13 3 21 8zM58 19C61 10 51 3 43 8z" fill="#9aa0ab" stroke="#111" stroke-width="3.500" stroke-linejoin="round" />
+    <path d="M32 11c14 0 23 9 23 22S46 55 31 55 9 46 9 33s9-22 23-22z" fill="#fff" stroke="#111" stroke-width="4" />
+  </g>
+)
+
 function Clock({ connection, view }: { connection: Connection; view: View }): JSX.Element {
   const [seconds, setSeconds] = useState(0)
   const deadline = connection.deadline.value
@@ -151,11 +160,7 @@ function Clock({ connection, view }: { connection: Connection; view: View }): JS
   return (
     <div class="clock-area">
       <div class={isLate ? 'clock late' : 'clock'}>
-        <svg viewBox="0 0 64 64" aria-hidden="true">
-          <path d="M14 57l6-7M50 57l-6-7M32 11V6M27 5h11" fill="none" stroke="#111" stroke-width="4.500" stroke-linecap="round" />
-          <path d="M6 19C3 10 13 3 21 8zM58 19C61 10 51 3 43 8z" fill="#9aa0ab" stroke="#111" stroke-width="3.500" stroke-linejoin="round" />
-          <path d="M32 11c14 0 23 9 23 22S46 55 31 55 9 46 9 33s9-22 23-22z" fill="#fff" stroke="#111" stroke-width="4" />
-        </svg>
+        <svg viewBox="0 0 64 64" aria-hidden="true"><Boil amp={0.9}>{CLOCK}</Boil></svg>
         <span>{seconds}</span>
       </div>
       {view.round > 0 && <b>Round {view.round}<span> of {view.settings.rounds}</span></b>}

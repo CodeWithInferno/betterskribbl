@@ -5,6 +5,7 @@ import {
   type Settings, type View,
 } from '../shared/protocol.ts'
 import { AvatarFace } from './avatar.tsx'
+import { Wiggle } from './boil.tsx'
 import { GalleryButton } from './gallery.tsx'
 import { Doodle } from './icons.tsx'
 import { InviteButton } from './invite.tsx'
@@ -28,7 +29,7 @@ export function Overlay({ connection, view }: Props): JSX.Element | null {
     case 'paused':
       return (
         <div class="overlay">
-          <h2>Paused</h2>
+          <h2><Wiggle>Paused</Wiggle></h2>
           <p>Everyone else lost their connection. The game goes on as soon as someone is back.</p>
           <InviteButton code={view.code} />
         </div>
@@ -41,7 +42,7 @@ export function Overlay({ connection, view }: Props): JSX.Element | null {
 function Waiting({ view }: { view: View }): JSX.Element {
   return (
     <div class="overlay">
-      <h2>Looking for players</h2>
+      <h2><Wiggle>Looking for players</Wiggle></h2>
       <p>The game starts as soon as one more person joins. Friends can come too.</p>
       <InviteButton code={view.code} />
     </div>
@@ -118,7 +119,7 @@ function Lobby({ connection, view }: Props): JSX.Element {
         <GalleryButton connection={connection} />
         {isHost ? (
           <button class="primary" disabled={online < 2} onClick={() => connection.send({ t: 'start' })}>
-            {online < 2 ? 'Waiting for a friend' : 'Start!'}
+            <Wiggle>{online < 2 ? 'Waiting for a friend' : 'Start!'}</Wiggle>
           </button>
         ) : (
           <p>Waiting for {host?.name ?? 'the host'} to start</p>
@@ -135,7 +136,7 @@ function Choosing({ connection, view }: Props): JSX.Element {
       <p class="round">Round {view.round} of {view.settings.rounds}</p>
       {view.choices ? (
         <>
-          <h2>Your turn! Choose a word</h2>
+          <h2><Wiggle>Your turn! Choose a word</Wiggle></h2>
           <div class="choices">
             {view.choices.map((word, index) => (
               <button key={word} onClick={() => connection.send({ t: 'choose', index })}>
@@ -148,7 +149,7 @@ function Choosing({ connection, view }: Props): JSX.Element {
         drawer && (
           <>
             <AvatarFace avatar={drawer.avatar} />
-            <h2>{drawer.name} is choosing a word!</h2>
+            <h2><Wiggle>{`${drawer.name} is choosing a word!`}</Wiggle></h2>
           </>
         )
       )}
@@ -161,7 +162,7 @@ function Reveal({ connection, view }: Props): JSX.Element {
   return (
     <div class="overlay">
       <p>{why}. The word was</p>
-      <h2 class="answer">{view.word?.replace('+', ' + ')}</h2>
+      <h2 class="answer"><Wiggle>{view.word?.replace('+', ' + ') ?? ''}</Wiggle></h2>
       <ol class="gains">
         {[...view.players].sort((a, b) => b.gained - a.gained).map((p) => (
           <li key={p.id} class={p.gained > 0 ? 'some' : ''}><span>{p.name}</span><b>+{p.gained}</b></li>
@@ -177,7 +178,7 @@ function Podium({ connection, view }: Props): JSX.Element {
   const me = ranked.findIndex((p) => p.id === view.me)
   return (
     <div class="overlay">
-      <h2>{ranked[0]?.name} wins!</h2>
+      <h2><Wiggle>{`${ranked[0]?.name} wins!`}</Wiggle></h2>
       <ol class="podium">
         {ranked.slice(0, 3).map((p, i) => (
           <li key={p.id} class={`place-${i + 1}`}>
