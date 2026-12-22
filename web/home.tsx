@@ -2,6 +2,7 @@ import type { JSX } from 'preact'
 import { useState } from 'preact/hooks'
 import { AVATAR_PARTS, LANGUAGES, type Avatar, type Language } from '../shared/protocol.ts'
 import { AvatarFace } from './avatar.tsx'
+import { Wiggle } from './boil.tsx'
 import { Icon, Logo } from './icons.tsx'
 import { GAME_SERVER, go, newRoom } from './route.ts'
 import { preferences, roomLeft, saveSeat, setPreferences } from './storage.ts'
@@ -90,8 +91,8 @@ export function Home(): JSX.Element {
       <Lineup />
       <form class="card" onSubmit={(e) => { e.preventDefault(); void run(findGame) }}>
         <ProfileEditor />
-        <button class="primary big" type="submit" disabled={busy}>Play!</button>
-        <button class="second big" type="button" disabled={busy} onClick={() => void run(create)}>Create Private Room</button>
+        <button class="primary big" type="submit" disabled={busy}><Wiggle>Play!</Wiggle></button>
+        <button class="second big" type="button" disabled={busy} onClick={() => void run(create)}><Wiggle>Create Private Room</Wiggle></button>
         {problem && <p class="problem" role="alert">{problem}</p>}
       </form>
       <form class="join-code" onSubmit={(e) => { e.preventDefault(); if (code.trim()) go(`/r/${code.trim().toUpperCase()}`) }}>
@@ -113,7 +114,7 @@ function About(): JSX.Element {
   return (
     <div class="about">
       <section>
-        <h2>How to play</h2>
+        <h2><Wiggle>How to play</Wiggle></h2>
         <svg class="demo" viewBox="0 0 280 110" aria-hidden="true">
           <path pathLength="1" d="M14 98C50 90 78 20 102 14c22 14 34 62 60 78 18-8 24-34 40-40 22 4 30 34 62 44" />
         </svg>
@@ -124,7 +125,7 @@ function About(): JSX.Element {
         </ol>
       </section>
       <section>
-        <h2>About</h2>
+        <h2><Wiggle>About</Wiggle></h2>
         <p>A free drawing and guessing game for friends and strangers. Your place in a room is safe: switch apps, lose signal or refresh, and you come straight back with your score.</p>
         <p>Make a private room to choose the players, rounds, time, hints, mode and your own words.</p>
         <p>It's open source. <a href="https://github.com/CodeWithInferno/betterskribbl">See the code, report a bug or add words</a>.</p>

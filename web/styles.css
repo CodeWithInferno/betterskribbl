@@ -53,6 +53,32 @@ input[type='checkbox'] { width: 24px; height: 24px; accent-color: var(--second);
 .avatar { display: block; width: 100%; overflow: visible; }
 .logo { display: block; width: 100%; overflow: visible; }
 
+/* ---------- nothing stands still ----------
+ * `boil.tsx` puts `beat` on the page and takes it off again, five times a second. */
+/* Opacity, not visibility: children do not inherit it, so a beat restyles the groups and not every line in them. */
+.beat-b, .beat .beat-a { opacity: 0; }
+.beat .beat-b { opacity: 1; }
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.wiggle { position: relative; }
+.wiggle-word { display: inline-block; max-width: 100%; }
+.wiggle-whole { display: inline-block; max-width: 100%; overflow-wrap: anywhere; }
+.beat .wiggle-whole { transform: translate(0.03em, -0.03em) rotate(0.4deg); }
+/* A light edge, so black eyes and mouths can be seen on dark skin. */
+.glow { opacity: 0.6; }
+.glow path { stroke: #fff; stroke-width: 9.5px; stroke-linecap: round; stroke-linejoin: round; }
+.wiggle i { display: inline-block; font-style: normal; }
+.wiggle .w0 { transform: translate(0, -0.02em) rotate(-1.5deg); }
+.wiggle .w1 { transform: translate(0.01em, 0.025em) rotate(1.5deg); }
+.wiggle .w2 { transform: translate(-0.01em, 0) rotate(-1deg); }
+.beat .wiggle .w0 { transform: translate(0.015em, 0.025em) rotate(2deg); }
+.beat .wiggle .w1 { transform: translate(-0.015em, -0.025em) rotate(-2deg); }
+.beat .wiggle .w2 { transform: translate(0.015em, -0.02em) rotate(1.5deg); }
+.beat button.big { border-radius: 6px 15px 5px 14px / 14px 5px 16px 6px; }
+.beat .arrows button { translate: 1px -1px; rotate: 3deg; }
+/* A part that was just picked jumps into place. */
+.avatar-editor .part { transform-box: fill-box; transform-origin: 50% 50%; animation: pop 0.16s ease-out; }
+@keyframes pop { 30% { transform: translateY(-5px) scale(1.12); } }
+
 /* ---------- home ---------- */
 .home, .notice { min-height: 100%; display: flex; flex-direction: column; align-items: center; gap: 16px; padding: max(24px, env(safe-area-inset-top)) 16px calc(28px + env(safe-area-inset-bottom)); }
 .home > .logo { max-width: min(620px, 94vw); }
