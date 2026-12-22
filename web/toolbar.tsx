@@ -1,6 +1,6 @@
 import type { JSX } from 'preact'
 import { useRef, useState } from 'preact/hooks'
-import { BRUSH_SIZES, OP, PALETTE } from '../shared/protocol.ts'
+import { BRUSH_SIZES, COLOR_NAMES, OP, PALETTE } from '../shared/protocol.ts'
 import { Icon } from './icons.tsx'
 import type { Connection } from './net.ts'
 import { preferences } from './storage.ts'
@@ -50,9 +50,9 @@ function Palette(): JSX.Element {
             key={hex}
             class={i === color.value ? 'on' : ''}
             style={{ background: hex }}
-            aria-label={`Colour ${i + 1}`}
+            aria-label={COLOR_NAMES[i]}
             aria-pressed={i === color.value}
-            title="Right click: second colour"
+            title={`${COLOR_NAMES[i]}. Right click: second colour`}
             onClick={() => pickColor(i)}
           />
         ))}
@@ -89,7 +89,8 @@ export function Toolbar({ connection }: { connection: Connection }): JSX.Element
             <i class="dot" style={{ width: `${5 + i * 5}px`, height: `${5 + i * 5}px` }} />
           </button>
         ))}
-        <button title={hint('Undo', keys.undo)} aria-label="Undo" onClick={() => connection.draw([OP.undo])}><Icon name="undo" /><kbd>{keys.undo}</kbd></button>
+        <button title={hint('Undo', keys.undo)} aria-label="Undo" onClick={() => connection.undo()}><Icon name="undo" /><kbd>{keys.undo}</kbd></button>
+        <button class="redo" title={hint('Redo', keys.redo)} aria-label="Redo" onClick={() => connection.redo()}><Icon name="redo" /><kbd>{keys.redo}</kbd></button>
         <button title={hint('Clear', keys.clear)} aria-label="Clear" onClick={() => connection.draw([OP.clear])}><Icon name="clear" /><kbd>{keys.clear}</kbd></button>
       </div>
     </div>

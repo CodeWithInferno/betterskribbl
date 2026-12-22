@@ -3,6 +3,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import type { View } from '../shared/protocol.ts'
 import { Icon } from './icons.tsx'
 import type { Connection } from './net.ts'
+import { preferences } from './storage.ts'
+import { mask } from './swears.ts'
 import { draft } from './tools.ts'
 
 export function ChatLog({ connection, muted }: { connection: Connection; muted: ReadonlySet<string> }): JSX.Element {
@@ -11,9 +13,14 @@ export function ChatLog({ connection, muted }: { connection: Connection; muted: 
   const lastTop = useRef(0)
   const lines = connection.chat.value.filter((line) => !line.from || !muted.has(line.from))
   const newest = lines.at(-1)?.id
+  const view = connection.view.value
+  const show = preferences.value.hideSwears ? mask : (text: string) => text
+  // Only the newest message about a vote carries the button.
+  const openVotes = new Map(lines.flatMap((line) => (line.vote ? [[line.vote, line.id] as const] : [])))
   // Follow new messages, unless the player scrolled up to read.
   const follow = (): void => {
-    if (isAtEnd.current) list.current!.scrollTop = list.current!.scrollHeight
+    // The size watcher may still report once after leaving the room.
+    if (isAtEnd.current && list.current) list.current.scrollTop = list.current.scrollHeight
   }
   useLayoutEffect(follow, [newest])
   useEffect(() => {
@@ -35,7 +42,10 @@ export function ChatLog({ connection, muted }: { connection: Connection; muted: 
     >
       {lines.map((line) => (
         <p key={line.id} class={`${line.kind}${line.inside ? ' inside' : ''}`}>
-          {line.from && <b>{line.name}</b>} {line.text}
+          {line.from && <b>{show(line.name)}</b>} {show(line.text)}
+          {line.vote && line.vote !== view?.me && line.id === openVotes.get(line.vote) && view?.players.some((p) => p.id === line.vote) && (
+            <button class="vote" onClick={() => connection.send({ t: 'kick', id: line.vote!, ban: false })}>Vote too</button>
+          )}
         </p>
       ))}
     </div>

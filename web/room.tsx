@@ -4,6 +4,7 @@ import { charactersOf, OP, type View } from '../shared/protocol.ts'
 import { Board } from './board.tsx'
 import { ChatLog, GuessBox } from './chat.tsx'
 import { Dialog, PlayerDialog, SettingsDialog } from './dialog.tsx'
+import { Gallery } from './gallery.tsx'
 import { findGame } from './home.tsx'
 import { Icon, Logo } from './icons.tsx'
 import { Connection, type Ending } from './net.ts'
@@ -32,6 +33,7 @@ function Game({ connection, view }: { connection: Connection; view: View }): JSX
   const isDrawer = view.drawerId === view.me
   const canDraw = isDrawer && view.phase === 'drawing'
   useSounds(view)
+  useAttention(view)
   useKeys(connection, view, canDraw, dialog !== null)
 
   // Ready to type the moment a turn starts; ready for shortcuts when it is mine.
@@ -96,7 +98,8 @@ function Game({ connection, view }: { connection: Connection; view: View }): JSX
         <GuessBox connection={connection} view={view} />
       </section>
 
-      {dialog === 'settings' && <SettingsDialog code={view.code} onClose={() => setDialog(null)} />}
+      <Gallery connection={connection} />
+      {dialog === 'settings' && <SettingsDialog connection={connection} view={view} onClose={() => setDialog(null)} />}
       {dialog === 'leave' && (
         <Dialog title="Leave this room?" onClose={() => setDialog(null)}>
           <p>{view.phase === 'lobby' ? 'You give up your seat.' : 'You lose your seat and your score.'} Just switching apps? Stay: your place is kept.</p>
@@ -204,6 +207,36 @@ function useSounds(view: View): void {
   }, [iGuessed])
 }
 
+/** For someone looking elsewhere: the tab says when it is their turn, and a phone stays awake. */
+function useAttention(view: View): void {
+  const isMyTurn = view.drawerId === view.me && (view.phase === 'choosing' || view.phase === 'drawing')
+  useEffect(() => {
+    const before = document.title
+    if (isMyTurn) document.title = '✏️ Your turn to draw!'
+    return () => {
+      document.title = before
+    }
+  }, [isMyTurn])
+  useEffect(() => {
+    let lock: WakeLockSentinel | undefined
+    let isOver = false
+    const keepAwake = async (): Promise<void> => {
+      if (document.hidden || !navigator.wakeLock) return
+      // Refused when the battery is low. The game works without it.
+      const next = await navigator.wakeLock.request('screen').catch(() => undefined)
+      if (isOver) void next?.release()
+      else lock = next
+    }
+    void keepAwake()
+    document.addEventListener('visibilitychange', keepAwake)
+    return () => {
+      isOver = true
+      document.removeEventListener('visibilitychange', keepAwake)
+      void lock?.release()
+    }
+  }, [])
+}
+
 /** One listener for the whole room. Anywhere on the page: start typing and you are guessing. */
 function useKeys(connection: Connection, view: View, canDraw: boolean, isDialogOpen: boolean): void {
   useEffect(() => {
@@ -215,7 +248,11 @@ function useKeys(connection: Connection, view: View, canDraw: boolean, isDialogO
       if (event.ctrlKey || event.metaKey) {
         if (key === 'z' && canDraw) {
           event.preventDefault()
-          connection.draw([OP.undo])
+          if (event.shiftKey) connection.redo()
+          else connection.undo()
+        } else if (key === 'y' && canDraw) {
+          event.preventDefault()
+          connection.redo()
         }
         return
       }
@@ -228,7 +265,8 @@ function useKeys(connection: Connection, view: View, canDraw: boolean, isDialogO
       const run = canDraw && !event.repeat && {
         [keys.brush]: () => (tool.value = 'brush'),
         [keys.fill]: () => (tool.value = 'fill'),
-        [keys.undo]: () => connection.draw([OP.undo]),
+        [keys.undo]: () => connection.undo(),
+        [keys.redo]: () => connection.redo(),
         [keys.clear]: () => connection.draw([OP.clear]),
         [keys.swap]: swapColors,
         [keys.smaller]: () => stepSize(-1),

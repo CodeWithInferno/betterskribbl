@@ -65,12 +65,13 @@ export class Registry {
     return room && { code: room.state.code, seat: room.reserveCreator(name, avatar, ip, Date.now()) }
   }
 
-  /** The fullest public room with space, so people meet instead of each waiting alone. */
-  matchPublic(language: Language, ip: string): string | null {
+  /** Never `not`: whoever just left a room does not want it back.
+   * The fullest public room with space, so people meet instead of each waiting alone. */
+  matchPublic(language: Language, ip: string, not: unknown): string | null {
     let best: Room | null = null
     for (const room of this.rooms.values()) {
       if (!room.state.isPublic || room.state.settings.language !== language) continue
-      if (!room.hasFreeSeat() || room.isBanned(null, hashSecret(ip))) continue
+      if (room.state.code === not || !room.hasFreeSeat() || room.isBanned(null, hashSecret(ip), Date.now())) continue
       if (!best || room.onlineCount > best.onlineCount) best = room
     }
     return (best ?? this.create(true, language))?.state.code ?? null

@@ -1,8 +1,8 @@
 import { signal } from '@preact/signals'
-import { AVATAR_PARTS, type Avatar, type Language } from '../shared/protocol.ts'
+import { AVATAR_PARTS, type Avatar, type Language, type Settings } from '../shared/protocol.ts'
 
 export const KEY_ACTIONS = {
-  brush: 'Brush', fill: 'Fill', undo: 'Undo', clear: 'Clear', swap: 'Swap last two colours',
+  brush: 'Brush', fill: 'Fill', undo: 'Undo', redo: 'Redo', clear: 'Clear', swap: 'Swap last two colours',
   smaller: 'Smaller brush', bigger: 'Bigger brush', chat: 'Jump to chat',
 } as const
 export type KeyAction = keyof typeof KEY_ACTIONS
@@ -18,10 +18,13 @@ export type Preferences = {
   guessBoxAt: 'bottom' | 'top'
   /** On phones: show new messages over the drawing while typing. */
   chatOverDrawing: boolean
+  hideSwears: boolean
+  /** What the last private room was set to, own words included: the next one starts with it. */
+  lobby: Partial<Settings>
 }
 
 export const DEFAULT_KEYS: Record<KeyAction, string> = {
-  brush: 'b', fill: 'f', undo: 'u', clear: 'c', swap: 's', smaller: '[', bigger: ']', chat: 't',
+  brush: 'b', fill: 'f', undo: 'u', redo: 'y', clear: 'c', swap: 's', smaller: '[', bigger: ']', chat: 't',
 }
 
 const defaults: Preferences = {
@@ -33,6 +36,8 @@ const defaults: Preferences = {
   pressure: true,
   guessBoxAt: 'bottom',
   chatOverDrawing: true,
+  hideSwears: true,
+  lobby: {},
 }
 
 /** Private browsing may refuse storage; the game must still work. */
@@ -89,6 +94,9 @@ export function saveSeat(code: string, seat: string): void {
     // Nothing to tidy.
   }
 }
+
+/** The room this tab came out of last, so "Play" does not lead straight back into it. */
+export const roomLeft = signal<string | null>(null)
 
 export function forgetSeat(code: string): void {
   try {

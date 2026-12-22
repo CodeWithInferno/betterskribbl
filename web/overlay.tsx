@@ -1,13 +1,16 @@
 import type { JSX } from 'preact'
-import { useRef } from 'preact/hooks'
+import { useEffect, useRef, useState } from 'preact/hooks'
 import {
   LANGUAGES, MAX_CUSTOM_WORDS_LENGTH, MIN_CUSTOM_ONLY_WORDS, MODES, parseCustomWords, SETTING_CHOICES,
   type Settings, type View,
 } from '../shared/protocol.ts'
 import { AvatarFace } from './avatar.tsx'
+import { GalleryButton } from './gallery.tsx'
 import { Doodle } from './icons.tsx'
 import { InviteButton } from './invite.tsx'
 import type { Connection } from './net.ts'
+import { newRoom } from './route.ts'
+import { preferences, setPreferences } from './storage.ts'
 
 type Props = { connection: Connection; view: View }
 
@@ -19,9 +22,9 @@ export function Overlay({ connection, view }: Props): JSX.Element | null {
     case 'choosing':
       return <Choosing connection={connection} view={view} />
     case 'reveal':
-      return <Reveal view={view} />
+      return <Reveal connection={connection} view={view} />
     case 'podium':
-      return <Podium view={view} />
+      return <Podium connection={connection} view={view} />
     case 'paused':
       return (
         <div class="overlay">
@@ -51,7 +54,17 @@ function Lobby({ connection, view }: Props): JSX.Element {
   const { settings } = view
   const isHost = view.hostId === view.me
   const timer = useRef(0)
-  const change = (patch: Partial<Settings>): boolean => connection.send({ t: 'settings', patch })
+  const [saved] = useState(() => (newRoom.value === view.code ? preferences.value.lobby : null))
+  useEffect(() => {
+    if (saved) connection.send({ t: 'settings', patch: saved })
+    newRoom.value = null
+  }, [])
+  function change(patch: Partial<Settings>): void {
+    connection.send({ t: 'settings', patch })
+    // The language is chosen on the first page, so it is not remembered here.
+    const { language, ...rest } = patch
+    setPreferences({ lobby: { ...preferences.value.lobby, ...rest } })
+  }
   const online = view.players.filter((p) => p.online).length
   const customCount = parseCustomWords(settings.customWords).length
   const host = view.players.find((p) => p.id === view.hostId)
@@ -84,7 +97,7 @@ function Lobby({ connection, view }: Props): JSX.Element {
             <textarea
               rows={2}
               maxLength={MAX_CUSTOM_WORDS_LENGTH}
-              defaultValue={settings.customWords}
+              defaultValue={saved?.customWords ?? settings.customWords}
               placeholder="inside joke, our cat, Dave's car"
               onInput={({ currentTarget }) => {
                 clearTimeout(timer.current)
@@ -102,6 +115,7 @@ function Lobby({ connection, view }: Props): JSX.Element {
       </fieldset>
       <div class="lobby-buttons">
         <InviteButton code={view.code} />
+        <GalleryButton connection={connection} />
         {isHost ? (
           <button class="primary" disabled={online < 2} onClick={() => connection.send({ t: 'start' })}>
             {online < 2 ? 'Waiting for a friend' : 'Start!'}
@@ -142,8 +156,8 @@ function Choosing({ connection, view }: Props): JSX.Element {
   )
 }
 
-function Reveal({ view }: { view: View }): JSX.Element {
-  const why = { time: "Time's up", all: 'Everyone got it', left: 'The drawer left' }[view.turnEnd ?? 'time']
+function Reveal({ connection, view }: Props): JSX.Element {
+  const why = { time: "Time's up", all: 'Everyone got it', left: 'The drawer left', idle: 'Nothing was drawn', skipped: 'The host skipped this turn' }[view.turnEnd ?? 'time']
   return (
     <div class="overlay">
       <p>{why}. The word was</p>
@@ -153,11 +167,12 @@ function Reveal({ view }: { view: View }): JSX.Element {
           <li key={p.id} class={p.gained > 0 ? 'some' : ''}><span>{p.name}</span><b>+{p.gained}</b></li>
         ))}
       </ol>
+      <GalleryButton connection={connection} />
     </div>
   )
 }
 
-function Podium({ view }: { view: View }): JSX.Element {
+function Podium({ connection, view }: Props): JSX.Element {
   const ranked = [...view.players].sort((a, b) => b.score - a.score)
   return (
     <div class="overlay">
@@ -172,6 +187,7 @@ function Podium({ view }: { view: View }): JSX.Element {
           </li>
         ))}
       </ol>
+      <GalleryButton connection={connection} />
     </div>
   )
 }

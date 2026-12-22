@@ -3,8 +3,8 @@ import { useState } from 'preact/hooks'
 import { AVATAR_PARTS, LANGUAGES, type Avatar, type Language } from '../shared/protocol.ts'
 import { AvatarFace } from './avatar.tsx'
 import { Icon, Logo } from './icons.tsx'
-import { go } from './route.ts'
-import { preferences, saveSeat, setPreferences } from './storage.ts'
+import { go, newRoom } from './route.ts'
+import { preferences, roomLeft, saveSeat, setPreferences } from './storage.ts'
 
 const PART_NAMES = ['Colour', 'Eyes', 'Mouth', 'Hat']
 
@@ -51,7 +51,7 @@ export function ProfileEditor(): JSX.Element {
 
 /** Asks for a public game. Also used when the one we were sent to has just filled up. */
 export async function findGame(): Promise<void> {
-  const { code } = await post('/api/play', { language: preferences.value.language })
+  const { code } = await post('/api/play', { language: preferences.value.language, not: roomLeft.value })
   go(`/r/${code}`, true)
 }
 
@@ -80,6 +80,7 @@ export function Home(): JSX.Element {
   const create = async (): Promise<void> => {
     const room = await post('/api/rooms', { name, avatar, language })
     saveSeat(room.code, room.seat)
+    newRoom.value = room.code
     go(`/r/${room.code}`, true)
   }
   return (
@@ -116,7 +117,7 @@ function About(): JSX.Element {
           <path pathLength="1" d="M14 98C50 90 78 20 102 14c22 14 34 62 60 78 18-8 24-34 40-40 22 4 30 34 62 44" />
         </svg>
         <ol>
-          <li>When it's your turn, pick a word and draw it. No writing!</li>
+          <li>When it's your turn, pick a word and draw it. No letters!</li>
           <li>When it isn't, type what you think it is. Faster is worth more.</li>
           <li>Everyone draws once a round. Most points at the end wins.</li>
         </ol>

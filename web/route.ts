@@ -6,6 +6,9 @@ export const readyToJoin = signal<string | null>(null)
 
 window.addEventListener('popstate', () => (path.value = location.pathname))
 
+/** A room this tab has just made, which still needs its settings. */
+export const newRoom = signal<string | null>(null)
+
 export function go(to: string, isReady = false): void {
   history.pushState(null, '', to)
   readyToJoin.value = isReady ? to : null

@@ -72,6 +72,8 @@ export function Board({ connection, canDraw }: { connection: Connection; canDraw
     const current = stroke.current
     if (!current || current.pointer !== event.pointerId || !canDraw) return
     // A fast finger produces several positions per screen refresh; use them all for a true curve.
+    // Shift: one straight line, drawn when the button is let go.
+    if (event.shiftKey) return
     const all = event.getCoalescedEvents?.() ?? []
     const points: number[] = []
     const isPressed = event.pointerType === 'pen' && preferences.value.pressure
@@ -88,8 +90,14 @@ export function Board({ connection, canDraw }: { connection: Connection; canDraw
 
   function up(event: PointerEvent): void {
     if (stroke.current?.pointer !== event.pointerId) return
+    const { x: fromX, y: fromY } = stroke.current
     stroke.current = null
-    if (canDraw) connection.draw([OP.end])
+    if (!canDraw) return
+    if (event.shiftKey && event.type === 'pointerup') {
+      const [x, y] = locate(event, canvas.current!.getBoundingClientRect())
+      if (x !== fromX || y !== fromY) connection.draw([OP.points, x, y])
+    }
+    connection.draw([OP.end])
   }
 
   return (

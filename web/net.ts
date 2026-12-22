@@ -7,13 +7,16 @@ import {
   applyOp, OP, type Action, type ChatLine, type ClientMessage, type JoinRefusal, type Op,
   type ServerMessage, type View,
 } from '../shared/protocol.ts'
-import { forgetSeat, preferences, readSeat, saveSeat } from './storage.ts'
+import { forgetSeat, preferences, readSeat, roomLeft, saveSeat } from './storage.ts'
 
 const PONG_WAIT_MS = 2500
 const FLUSH_MS = 30
 const QUIET_CHECK_MS = 10_000
 
 export type Ending = JoinRefusal | 'kicked' | 'replaced' | null
+
+export type Drawing = { turn: number; word: string; artist: string; actions: Action[] }
+const DRAWINGS_KEPT = 60
 
 export type CanvasListener = {
   /** Start over from this list of actions. */
@@ -30,6 +33,9 @@ export class Connection {
   /** When the current phase ends, on this device's own clock. */
   readonly deadline = signal(0)
   readonly actions: Action[] = []
+  /** Every finished drawing this tab has seen, for the gallery. */
+  readonly drawings = signal<Drawing[]>([])
+  private undone: Action[] = []
   canvas: CanvasListener | null = null
 
   private readonly code: string
@@ -63,6 +69,7 @@ export class Connection {
 
   leave(): void {
     this.send({ t: 'leave' })
+    roomLeft.value = this.code
     forgetSeat(this.code)
     this.stop()
   }
@@ -101,8 +108,40 @@ export class Connection {
     if (this.online.value) this.send({ t: 'chat', ...line })
   }
 
+  undo(): void {
+    const last = this.actions.at(-1)
+    if (!last) return
+    this.push([OP.undo])
+    this.undone.push(last)
+  }
+
+  /** Draws the undone thing again; to everyone else it is a new stroke. */
+  redo(): void {
+    const action = this.undone.pop()
+    if (!action) return
+    if (action.k === 'clear') return this.push([OP.clear])
+    if (action.k === 'fill') return this.push([OP.fill, action.color, action.x, action.y])
+    const { points, widths, color, size } = action
+    this.push([OP.begin, color, size, points[0]!, points[1]!])
+    for (let i = 1; i < points.length / 2; i += 300) {
+      const part: number[] = []
+      for (let p = i; p < Math.min(i + 300, points.length / 2); p++) {
+        part.push(points[p * 2]!, points[p * 2 + 1]!)
+        if (widths) part.push(widths[p]!)
+      }
+      this.push([widths ? OP.pressed : OP.points, ...part])
+      this.flush()
+    }
+    this.push([OP.end])
+  }
+
   /** Shows on this screen at once; travels in small batches. */
   draw(op: Op): void {
+    this.undone = []
+    this.push(op)
+  }
+
+  private push(op: Op): void {
     applyOp(this.actions, op)
     this.canvas?.apply(op)
     const last = this.queue.at(-1)
@@ -114,6 +153,7 @@ export class Connection {
   }
 
   private readonly flush = (): void => {
+    clearTimeout(this.flushTimer)
     this.flushTimer = 0
     if (this.queue.length === 0) return
     const entry = { n: ++this.drawSeq, ops: this.queue }
@@ -213,6 +253,7 @@ export class Connection {
         return
       case 'kicked':
         forgetSeat(this.code)
+        roomLeft.value = this.code
         this.end('kicked')
         return
       case 'replaced':
@@ -233,11 +274,21 @@ export class Connection {
       this.drawSeq = 0
       this.sent = []
       this.queue = []
+      this.undone = []
       this.actions.length = 0
       this.canvas?.reset(this.actions)
     }
     this.deadline.value = performance.now() + view.remainMs
     this.view.value = view
+    this.keepDrawing(view)
+  }
+
+  private keepDrawing(view: View): void {
+    const { turn, word } = view
+    if (view.phase !== 'reveal' || !word || this.actions.length === 0) return
+    if (this.drawings.value.some((d) => d.turn === turn)) return
+    const artist = view.players.find((p) => p.id === view.drawerId)?.name ?? ''
+    this.drawings.value = [...this.drawings.value, { turn, word, artist, actions: this.actions.slice() }].slice(-DRAWINGS_KEPT)
   }
 
   private restore(message: Extract<ServerMessage, { t: 'state' }>): void {
@@ -259,6 +310,7 @@ export class Connection {
       }
     }
     this.online.value = true
+    this.keepDrawing(message.view)
     this.canvas?.reset(this.actions)
     for (const line of this.unsentChat) this.send({ t: 'chat', ...line })
   }

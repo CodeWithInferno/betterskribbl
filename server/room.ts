@@ -15,10 +15,10 @@ import type {
 } from '../shared/protocol.ts'
 import type { MatchResult, Report } from './db.ts'
 import { isValidOp } from './ops.ts'
-import { clean, isClose, isLetter, normalize } from './text.ts'
+import { clean, isLetter, matchGuess, normalize } from './text.ts'
 
 const SECOND = 1000
-const CHOOSE_MS = 15 * SECOND
+const CHOOSE_MS = 20 * SECOND
 const REVEAL_MS = 6 * SECOND
 const PODIUM_MS = 12 * SECOND
 const PAUSE_MS = 120 * SECOND
@@ -26,6 +26,12 @@ const PAUSE_MS = 120 * SECOND
 const DRAWER_AWAY_MS = 20 * SECOND
 /** A guesser offline longer than this no longer holds up "everyone guessed it". */
 const GUESSER_AWAY_MS = 10 * SECOND
+/** Public rooms: a drawer who has drawn nothing by now is not going to. */
+const DRAWER_IDLE_MS = 25 * SECOND
+const VOTE_MS = 90 * SECOND
+/** An address can be a whole school, so strangers' votes do not shut it out for long. */
+const VOTED_OUT_MS = 15 * 60 * SECOND
+const USED_WORDS_KEPT = 1500
 const HOST_AWAY_MS = 60 * SECOND
 const SEAT_KEPT_MS = { public: 2 * 60 * SECOND, private: 30 * 60 * SECOND }
 const EMPTY_ROOM_KEPT_MS = { public: 2 * 60 * SECOND, private: 30 * 60 * SECOND }
@@ -60,8 +66,8 @@ export type RoomState = {
   creatorId: string | null
   hostId: string | null
   seats: Seat[]
-  bans: { tokenHash: string; ipHash: string }[]
-  votes: Record<string, string[]>
+  bans: { tokenHash: string; ipHash: string; until: number | null }[]
+  votes: Record<string, { from: string; at: number }[]>
   phase: Phase
   deadline: number
   phaseMs: number
@@ -139,8 +145,8 @@ export class Room {
     return this.state.seats.length < this.state.settings.maxPlayers || this.longestAway(0) !== undefined
   }
 
-  isBanned(tokenHash: string | null, ipHash: string): boolean {
-    return this.state.bans.some((b) => b.ipHash === ipHash || b.tokenHash === tokenHash)
+  isBanned(tokenHash: string | null, ipHash: string, now: number): boolean {
+    return this.state.bans.some((b) => (b.until === null || b.until > now) && (b.ipHash === ipHash || b.tokenHash === tokenHash))
   }
 
   /** Creates the room creator's seat before their browser has even connected. */
@@ -167,7 +173,7 @@ export class Room {
     if (seat && !request.firm && this.players.has(seat.id)) seat = undefined
 
     if (!seat) {
-      if (this.isBanned(tokenHash, hashSecret(request.ip))) return 'banned'
+      if (this.isBanned(tokenHash, hashSecret(request.ip), now)) return 'banned'
       if (s.seats.length >= s.settings.maxPlayers) {
         const away = this.longestAway(now - 60 * SECOND)
         if (!away) return 'full'
@@ -235,11 +241,21 @@ export class Room {
     const token = randomBytes(18).toString('base64url')
     const seat: Seat = {
       id: randomBytes(6).toString('base64url'), tokenHash: hashSecret(token), ipHash: hashSecret(ip),
-      name: clean(name, 20) || this.randomName(), avatar: cleanAvatar(avatar),
+      name: this.freeName(clean(name, 20) || this.randomName()), avatar: cleanAvatar(avatar),
       score: 0, gained: 0, guessed: false, found: [], reacted: false, awaySince: now, lastChatId: 0,
     }
     this.state.seats.push(seat)
     return { seat, token }
+  }
+
+  /** Two players called Sam are "Sam" and "Sam 2", so nobody can pass for someone else. */
+  private freeName(name: string): string {
+    const taken = new Set(this.state.seats.map((x) => normalize(x.name)))
+    for (let n = 1; ; n++) {
+      const end = n === 1 ? '' : ` ${n}`
+      const free = name.slice(0, 20 - end.length).trimEnd().toWellFormed() + end
+      if (!taken.has(normalize(free))) return free
+    }
   }
 
   /** Like "guinea pig": a word from the game itself. */
@@ -288,6 +304,23 @@ export class Room {
         return
       case 'start':
         if (isHost && s.phase === 'lobby' && this.players.size >= 2) this.startMatch(now)
+        return
+      case 'skip':
+        if (isHost && s.phase === 'drawing') this.endTurn('skipped', now)
+        else if (isHost && s.phase === 'choosing') this.nextTurn(now)
+        return
+      case 'stop':
+        if (isHost && s.phase !== 'lobby' && s.phase !== 'podium') {
+          this.say('info', `${seat.name} ended the game`)
+          this.finishMatch(now)
+        }
+        return
+      case 'host':
+        if (!isHost || !this.players.has(String(message.id))) return
+        // The room now belongs to the new host, also after they reconnect.
+        s.creatorId = message.id
+        this.setHost(message.id)
+        this.touch()
         return
       case 'choose':
         if (isDrawer && s.phase === 'choosing' && s.choices[message.index]) this.startDrawing(message.index, now)
@@ -372,24 +405,32 @@ export class Room {
     const parts = this.wordParts()
     if (parts.length > 1) {
       const before = seat.found.length
-      parts.forEach((part, i) => {
-        if (!seat.found.includes(i) && (guess === part || guess === parts.join(' ') || guess === parts.join('+'))) seat.found.push(i)
+      const results = parts.map((part) => matchGuess(guess.replaceAll('+', ' '), part))
+      // Both words in one message are at most the other word plus "and" too long.
+      const isBoth = guess.split(/[ +]+/).filter((x) => x !== 'and').join('') === parts.join(' ').replaceAll(' ', '')
+      results.forEach((result, i) => {
+        if (!seat.found.includes(i) && (result === 'right' || isBoth)) seat.found.push(i)
       })
       if (seat.found.length < parts.length) {
         if (seat.found.length > before) {
           this.tell(seat, 'close', `"${text}" is one of the two words!`)
           return true
         }
-        if (parts.some((part, i) => !seat.found.includes(i) && isClose(guess, part))) {
+        if (results.includes('leak') || results.includes('right')) return this.keepQuiet(seat, text)
+        if (results.some((result, i) => !seat.found.includes(i) && result === 'close')) {
           this.tell(seat, 'close', `"${text}" is close!`)
           return true
         }
         return false
       }
-    } else if (guess !== parts[0]) {
-      if (!isClose(guess, parts[0]!)) return false
-      this.tell(seat, 'close', `"${text}" is close!`)
-      return true
+    } else {
+      const result = matchGuess(guess, parts[0]!)
+      if (result === 'wrong') return false
+      if (result === 'leak') return this.keepQuiet(seat, text)
+      if (result === 'close') {
+        this.tell(seat, 'close', `"${text}" is close!`)
+        return true
+      }
     }
     const order = s.seats.filter((x) => x.guessed).length
     const timeLeft = Math.max(0, s.deadline - now) / s.phaseMs
@@ -401,21 +442,29 @@ export class Room {
     return true
   }
 
+  /** Only the writer sees it: the others would read the word in it. */
+  private keepQuiet(seat: Seat, text: string): true {
+    this.addLine({ kind: 'text', from: seat.id, name: seat.name, text, inside: false }, seat.id)
+    return true
+  }
+
   private kick(from: Seat, targetId: string, ban: boolean, isHost: boolean, now: number): void {
     const s = this.state
     const target = this.seat(targetId)
     if (!target || target === from) return
     if (!isHost) {
-      const votes = (s.votes[targetId] ??= [])
-      if (votes.includes(from.id)) return
-      votes.push(from.id)
-      const count = votes.filter((id) => this.players.has(id)).length
+      const votes = (s.votes[targetId] ?? []).filter((v) => now - v.at < VOTE_MS && this.players.has(v.from))
+      if (votes.some((v) => v.from === from.id)) return
+      votes.push({ from: from.id, at: now })
+      s.votes[targetId] = votes
+      const count = votes.length
       const voters = s.seats.filter((x) => x !== target && this.players.has(x.id)).length
       const needed = Math.max(2, Math.floor(voters / 2) + 1)
-      this.say('info', `${from.name} votes to kick ${target.name} (${count}/${needed})`)
+      const text = `${from.name} votes to kick ${target.name} (${count}/${needed})`
+      this.addLine({ kind: 'info', from: null, name: '', text, inside: false, ...(count < needed && { vote: targetId }) }, 'all')
       if (count < needed) return
     }
-    if (ban || !isHost) s.bans.push({ tokenHash: target.tokenHash, ipHash: target.ipHash })
+    if (ban || !isHost) s.bans.push({ tokenHash: target.tokenHash, ipHash: target.ipHash, until: isHost ? null : now + VOTED_OUT_MS })
     const player = this.players.get(targetId)
     const wasDrawing = s.drawerId === targetId && (s.phase === 'drawing' || s.phase === 'choosing')
     this.removeSeat(target, 'kicked')
@@ -463,6 +512,8 @@ export class Room {
     if (s.phase === 'drawing') {
       this.revealHints(now)
       this.endIfEveryoneGuessed(now)
+      const isIdle = s.isPublic && s.drawSeq === 0 && s.phaseMs - (s.deadline - now) > Math.min(DRAWER_IDLE_MS, s.phaseMs / 2)
+      if (s.phase === 'drawing' && isIdle) return this.endTurn('idle', now)
     }
     if (s.phase === 'lobby' || now < s.deadline) return
     if (s.phase === 'choosing') this.startDrawing(randomInt(s.choices.length), now)
@@ -485,7 +536,6 @@ export class Room {
     for (const seat of s.seats) seat.score = seat.gained = 0
     s.round = 1
     s.drawn = []
-    s.usedWords = []
     s.matchStartedAt = now
     this.nextTurn(now)
   }
@@ -547,7 +597,8 @@ export class Room {
     }
     const picked: string[] = []
     for (let i = 0; i < needed && pool.length > 0; i++) picked.push(...pool.splice(randomInt(pool.length), 1))
-    s.usedWords.push(...picked)
+    // Kept from game to game: a second game with friends brings new words.
+    s.usedWords = [...s.usedWords, ...picked].slice(-USED_WORDS_KEPT)
     if (perChoice === 1) return picked
     return Array.from({ length: s.settings.wordCount }, (_, i) => `${picked[i * 2]}+${picked[i * 2 + 1]}`)
   }
@@ -702,8 +753,8 @@ export class Room {
   }
 }
 
-function publicLine({ id, kind, from, name, text, inside }: StoredLine): ChatLine {
-  return { id, kind, from, name, text, inside }
+function publicLine({ to, turn, ...line }: StoredLine): ChatLine {
+  return line
 }
 
 function cleanAvatar(avatar: unknown): Avatar {

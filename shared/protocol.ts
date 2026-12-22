@@ -12,6 +12,12 @@ export const PALETTE = [
   '#00569e', '#0e0865', '#550069', '#873554', '#cc774d', '#63300d', '#8d5b3a',
 ] as const
 export const BLACK = 14
+export const COLOR_NAMES = [
+  'White', 'Light grey', 'Red', 'Orange', 'Yellow', 'Green', 'Mint',
+  'Sky blue', 'Blue', 'Purple', 'Pink', 'Peach', 'Brown', 'Cream',
+  'Black', 'Dark grey', 'Dark red', 'Burnt orange', 'Gold', 'Dark green', 'Teal',
+  'Dark blue', 'Navy', 'Dark purple', 'Plum', 'Tan', 'Dark brown', 'Light brown',
+] as const
 
 export type Avatar = [color: number, eyes: number, mouth: number, hat: number]
 export const AVATAR_PARTS: Avatar = [12, 14, 13, 10]
@@ -66,7 +72,7 @@ export function parseCustomWords(text: string): string[] {
 }
 
 export type Phase = 'lobby' | 'choosing' | 'drawing' | 'reveal' | 'paused' | 'podium'
-export type TurnEnd = 'time' | 'all' | 'left'
+export type TurnEnd = 'time' | 'all' | 'left' | 'idle' | 'skipped'
 
 export type PlayerView = {
   id: string
@@ -87,6 +93,8 @@ export type ChatLine = {
   text: string
   /** True when only people who already know the word can see it. */
   inside: boolean
+  /** A vote to kick this player is open: others can join it from the message. */
+  vote?: string
 }
 
 export type View = {
@@ -120,6 +128,10 @@ export type ClientMessage =
   | { t: 'ping' }
   | { t: 'settings'; patch: Partial<Settings> }
   | { t: 'start' }
+  /** Host only, during a game. */
+  | { t: 'skip' }
+  | { t: 'stop' }
+  | { t: 'host'; id: string }
   | { t: 'choose'; index: number }
   | { t: 'draw'; turn: number; n: number; ops: Op[] }
   | { t: 'chat'; id: number; turn: number; text: string }

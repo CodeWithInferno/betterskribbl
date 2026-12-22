@@ -6,6 +6,9 @@ A free, open source drawing and guessing game for the browser. One player draws,
 - **Quick guessing.** Start typing anywhere, press Enter, type again. On phones the drawing, the blanks and the guess box stay on screen above the keyboard.
 - **The same drawing for everyone.** Strokes arrive as they are drawn, and every device computes the same pixels.
 - Public and private rooms, custom words, hints, three game modes, 29 languages, pen pressure, your own hotkeys, vote to kick, mute and report.
+- **Undo and redo**, straight lines with Shift, and a gallery to save every drawing of the game.
+- **Hosts stay in control.** Skip a turn, end the game, hand the room to someone else. Your settings and words are there again for the next room.
+- **Fair public games.** A drawer who draws nothing is skipped, kick votes expire, guessing scripts are slowed down, swear words are hidden unless you want them. No ads.
 - Works from a 320 px phone to an ultrawide screen, upright or sideways.
 
 ## Run it

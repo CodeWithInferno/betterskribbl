@@ -348,4 +348,21 @@ dialog .small { min-height: 44px; font-size: 14px; }
 }
 
 @media (prefers-reduced-motion: reduce) { * { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; } }
-@media (max-height: 520px) and (max-width: 760px) and (min-aspect-ratio: 1/1) { .tools .size-1, .tools .size-4 { display: none; } }
+
+/* ---------- drawings to keep ---------- */
+.gallery-button { display: inline-flex; align-items: center; gap: 8px; }
+dialog:has(.gallery) { width: min(860px, calc(100vw - 20px)); text-align: left; }
+.gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); gap: 14px; }
+.gallery li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 8px; }
+.gallery canvas { grid-column: 1 / -1; width: 100%; border: 3px solid var(--ink); border-radius: 8px; }
+.gallery p { display: grid; min-width: 0; line-height: 1.2; }
+.gallery p > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gallery button { width: 48px; height: 44px; padding: 0; }
+.host-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+.vote { min-height: 32px; margin: 2px 0 2px 6px; padding: 2px 12px; font-size: 14px; position: relative; }
+.vote::after { content: ''; position: absolute; inset: -6px 0; }
+/* Ten tools: two rows where a phone lies on its side, fewer sizes where it stands. */
+@media (max-width: 599px) and (max-aspect-ratio: 1/1) { .tools .size-4 { display: none; } }
+@media (max-width: 350px) { .tools .redo { display: none; } }
+@media (max-height: 520px) and (min-aspect-ratio: 1/1) { .tools { display: grid; grid-template-columns: repeat(5, 1fr); } .tools button { width: 100%; } .tools .size-1, .tools .size-4 { display: grid; } }
+@media (max-height: 365px) and (min-aspect-ratio: 1/1) { .tools { grid-template-columns: repeat(7, 1fr); } .tools .size-1, .tools .size-4, .tools .redo { display: none; } }

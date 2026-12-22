@@ -86,7 +86,7 @@ async function api(request: IncomingMessage, response: ServerResponse, path: str
   }
   const language = (Object.hasOwn(LANGUAGES, String(body.language)) ? body.language : 'en') as Language
   if (path === '/api/play') {
-    const code = registry.matchPublic(language, ip)
+    const code = registry.matchPublic(language, ip, body.not)
     return code ? reply(response, 200, { code }) : reply(response, 503, { error: 'busy' })
   }
   const created = registry.createPrivate(String(body.name ?? ''), body.avatar as Avatar, language, ip)
@@ -136,7 +136,8 @@ function connected(ws: WebSocket, ip: string): void {
   let isJoining = false
   let hasLeft = false
   const messages = new TokenBucket(80, 60)
-  const chats = new TokenBucket(10, 3)
+  // Faster than people type, too slow for a script that tries every word.
+  const chats = new TokenBucket(8, 1.5)
 
   const player: Player = {
     send(message: ServerMessage): void {

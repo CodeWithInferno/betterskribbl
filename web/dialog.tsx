@@ -22,9 +22,9 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
   )
 }
 
-export function SettingsDialog({ code, onClose }: { code: string; onClose: () => void }): JSX.Element {
+export function SettingsDialog({ connection, view, onClose }: { connection: Connection; view: View; onClose: () => void }): JSX.Element {
   const [waiting, setWaiting] = useState<KeyAction | null>(null)
-  const { volume, keys, pressure, guessBoxAt, chatOverDrawing } = preferences.value
+  const { volume, keys, pressure, guessBoxAt, chatOverDrawing, hideSwears } = preferences.value
 
   useEffect(() => {
     if (!waiting) return
@@ -50,7 +50,14 @@ export function SettingsDialog({ code, onClose }: { code: string; onClose: () =>
         <input type="range" min={0} max={100} value={volume} onInput={(e) => setPreferences({ volume: Number(e.currentTarget.value) })} onChange={() => play('other')} />
         <output>{volume}%</output>
       </label>
-      <InviteButton code={code} />
+      <InviteButton code={view.code} />
+      {view.hostId === view.me && view.phase !== 'lobby' && view.phase !== 'podium' && (
+        <div class="host-actions">
+          <button disabled={view.phase !== 'drawing' && view.phase !== 'choosing'} onClick={() => { connection.send({ t: 'skip' }); onClose() }}>Skip this turn</button>
+          <button onClick={() => { connection.send({ t: 'stop' }); onClose() }}>End the game</button>
+        </div>
+      )}
+      <label class="option"><span>Hide swear words</span><input type="checkbox" checked={hideSwears} onChange={(e) => setPreferences({ hideSwears: e.currentTarget.checked })} /></label>
       <h3>On phones and tablets</h3>
       <label class="option">
         Guess box
@@ -72,7 +79,7 @@ export function SettingsDialog({ code, onClose }: { code: string; onClose: () =>
           </li>
         ))}
       </ul>
-      <p class="note">Ctrl or ⌘ + Z also undoes. When guessing, just start typing.</p>
+      <p class="note">Ctrl or ⌘ + Z also undoes, with Shift it redoes. Hold Shift for a straight line. When guessing, just start typing.</p>
     </Dialog>
   )
 }
@@ -114,6 +121,7 @@ export function PlayerDialog({ connection, view, player, isMuted, onMute, onClos
         ) : (
           <>
             <button onClick={onMute}>{isMuted ? 'Unmute' : 'Mute'}</button>
+            {isHost && player.online && <button onClick={() => { connection.send({ t: 'host', id: player.id }); onClose() }}>Make host</button>}
             {isHost && <button onClick={() => kick(false)}>Kick</button>}
             {isHost && <button onClick={() => kick(true)}>Ban from this room</button>}
             {!isHost && <button onClick={() => kick(false)}>Vote to kick</button>}

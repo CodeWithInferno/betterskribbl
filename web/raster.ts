@@ -211,13 +211,17 @@ export class Raster {
   private show(): void {
     this.frame ||= requestAnimationFrame(() => {
       this.frame = 0
-      const { left, top, right, bottom, pixels, rgba } = this
-      if (right <= left || bottom <= top) return
-      for (let y = top; y < bottom; y++) {
-        for (let i = y * WIDTH + left, end = y * WIDTH + right; i < end; i++) rgba[i] = COLORS[pixels[i]!]!
-      }
-      this.context.putImageData(this.image, 0, 0, left, top, right - left, bottom - top)
-      ;[this.left, this.top, this.right, this.bottom] = [WIDTH, HEIGHT, 0, 0]
+      this.showNow()
     })
+  }
+
+  showNow(): void {
+    const { left, top, right, bottom, pixels, rgba } = this
+    if (right <= left || bottom <= top) return
+    for (let y = top; y < bottom; y++) {
+      for (let i = y * WIDTH + left, end = y * WIDTH + right; i < end; i++) rgba[i] = COLORS[pixels[i]!]!
+    }
+    this.context.putImageData(this.image, 0, 0, left, top, right - left, bottom - top)
+    ;[this.left, this.top, this.right, this.bottom] = [WIDTH, HEIGHT, 0, 0]
   }
 }

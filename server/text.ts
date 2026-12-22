@@ -44,6 +44,19 @@ export function isClose(guess: string, word: string): boolean {
   return left === 2 && right === 2 && guess[start] === word[start + 1] && guess[start + 1] === word[start]
 }
 
+/**
+ * "is it a cat" is as right as "cat". A long line that happens to contain the word is a leak: it is
+ * neither a guess (it could be a whole dictionary) nor something the others may read.
+ */
+export function matchGuess(guess: string, word: string): 'right' | 'leak' | 'close' | 'wrong' {
+  const joined = (text: string): string => text.replaceAll(' ', '')
+  if (joined(guess) === joined(word)) return 'right'
+  if (` ${guess} `.includes(` ${word} `)) {
+    return guess.split(' ').length - word.split(' ').length <= 3 ? 'right' : 'leak'
+  }
+  return isClose(joined(guess), joined(word)) ? 'close' : 'wrong'
+}
+
 export function isLetter(char: string): boolean {
   return /[\p{L}\p{N}\p{M}ー]/u.test(char)
 }
