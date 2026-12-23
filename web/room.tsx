@@ -7,7 +7,7 @@ import { Dialog, PlayerDialog, SettingsDialog } from './dialog.tsx'
 import { Gallery } from './gallery.tsx'
 import { findGame } from './home.tsx'
 import { Boil } from './boil.tsx'
-import { Icon, Logo } from './icons.tsx'
+import { Icon, Logo, Thumb } from './icons.tsx'
 import { Connection, type Ending } from './net.ts'
 import { Overlay } from './overlay.tsx'
 import { Players } from './players.tsx'
@@ -75,8 +75,8 @@ function Game({ connection, view }: { connection: Connection; view: View }): JSX
         <div class="top-buttons">
           {view.phase === 'drawing' && !isDrawer && (
             <>
-              <button disabled={view.reacted} aria-label="Like the drawing" title="Like the drawing" onClick={() => connection.send({ t: 'react', like: true })}><Icon name="up" /></button>
-              <button disabled={view.reacted} aria-label="Dislike the drawing" title="Dislike the drawing" onClick={() => connection.send({ t: 'react', like: false })}><Icon name="down" /></button>
+              <button disabled={view.reacted} aria-label="Like the drawing" title="Like the drawing" onClick={() => connection.send({ t: 'react', like: true })}><Thumb up /></button>
+              <button disabled={view.reacted} aria-label="Dislike the drawing" title="Dislike the drawing" onClick={() => connection.send({ t: 'react', like: false })}><Thumb up={false} /></button>
             </>
           )}
           <button aria-label="Settings" title="Settings" onClick={() => setDialog('settings')}><Icon name="settings" /></button>
@@ -149,23 +149,29 @@ const CLOCK = (
 
 function Clock({ connection, view }: { connection: Connection; view: View }): JSX.Element {
   const [seconds, setSeconds] = useState(0)
+  const heard = useRef('')
   const deadline = connection.deadline.value
   useEffect(() => {
     if (view.phase === 'lobby') return setSeconds(0)
-    const update = (): void => setSeconds(Math.max(0, Math.ceil((deadline - performance.now()) / 1000)))
+    // The last seconds can be heard, each of them once: ten for drawing, four for choosing a word.
+    const ticksFrom = view.phase === 'drawing' ? 10 : view.phase === 'choosing' ? 4 : 0
+    const update = (): void => {
+      const left = Math.max(0, Math.ceil((deadline - performance.now()) / 1000))
+      setSeconds(left)
+      if (left === 0 || left > ticksFrom || heard.current === `${view.turn} ${view.phase} ${left}`) return
+      heard.current = `${view.turn} ${view.phase} ${left}`
+      play(left % 2 ? 'tock' : 'tick')
+    }
     update()
     const timer = setInterval(update, 200)
     return () => clearInterval(timer)
-  }, [deadline, view.phase])
+  }, [deadline, view.phase, view.turn])
   const isLate = view.phase === 'drawing' && seconds <= 10
-  useEffect(() => {
-    if (isLate && seconds > 0) play('tick')
-  }, [seconds, isLate])
   if (view.phase === 'lobby') return <div class="clock-area" />
   return (
     <div class="clock-area">
       <div class={isLate ? 'clock late' : 'clock'}>
-        <svg viewBox="0 0 64 64" aria-hidden="true"><Boil amp={0.9}>{CLOCK}</Boil></svg>
+        <svg viewBox="0 0 64 64" aria-hidden="true"><Boil amp={0.8}>{CLOCK}</Boil></svg>
         <span>{seconds}</span>
       </div>
       {view.round > 0 && <b>Round {view.round}<span> of {view.settings.rounds}</span></b>}
@@ -238,9 +244,11 @@ function useSounds(view: View): void {
   useEffect(() => {
     const old = before.current
     before.current = { phase: view.phase, turn: view.turn, players: view.players.length, guessed }
-    if (view.phase === 'choosing' && old.turn !== view.turn) play(view.drawerId === view.me ? 'myTurn' : 'turn')
+    if (view.phase === 'choosing' && old.turn !== view.turn) {
+      if (view.drawerId === view.me) play('myTurn')
+    } else if (view.phase === 'drawing' && old.phase === 'choosing') play('start')
     else if (view.phase === 'podium' && old.phase !== 'podium') play('win')
-    else if (view.phase === 'reveal' && old.phase !== 'reveal') play('end')
+    else if (view.phase === 'reveal' && old.phase !== 'reveal') play(view.players.some((p) => p.gained > 0) ? 'endGood' : 'endBad')
     else if (view.phase === 'drawing' && guessed > old.guessed && !iGuessed) play('other')
     else if (view.players.length > old.players) play('join')
     else if (view.players.length < old.players) play('leave')

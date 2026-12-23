@@ -21,7 +21,7 @@ export const COLOR_NAMES = [
 
 export type Avatar = [color: number, eyes: number, mouth: number, hat: number]
 /** How many of each `web/avatar.tsx` can draw. Only ever goes up: saved looks refer to positions. */
-export const AVATAR_PARTS: Avatar = [40, 71, 67, 55]
+export const AVATAR_PARTS: Avatar = [54, 90, 91, 72]
 
 export const LANGUAGES = {
   en: 'English', bg: 'Български', cs: 'Čeština', da: 'Dansk', de: 'Deutsch', el: 'Ελληνικά',

@@ -1,4 +1,7 @@
-/** English words that take real thinking to draw: ideas, feelings, sayings, jobs and science. */
+/**
+ * English words that take real thinking to draw: ideas, feelings, sayings and science. They only come
+ * up at the "Hard" level, unless `english.ts` has them too.
+ */
 export const hard = `
 absent-minded, abyss, acrobatics, addiction, adrenaline, afterlife, aftertaste, air guitar, alibi, allergy, alter ego, ambition, ambush, amnesia, anarchy, ancestor, anniversary, anticipation, apocalypse, apology, applause, archaeology, argument, aristocrat, artificial intelligence, astrology, autopilot, avalanche,
 back to square one, backfire, bad hair day, balance, bankruptcy, bargain, beauty sleep, big bang, black hole, black market, blackmail, blackout, blind date, blind spot, bluff, body language, boiling point, boredom, bottleneck, brain freeze, brainstorm, brainwash, breaking news, bribe, broken promise, bucket list, bureaucracy, burnout, butterfly effect, bystander,
@@ -18,5 +21,6 @@ quality time, quarantine, quicksand, radiation, ransom, reality check, rebellion
 sabotage, sacrifice, sarcasm, scapegoat, schadenfreude, second thoughts, secret admirer, security breach, self-control, self-destruct, self-esteem, separation anxiety, shell shock, shortcut, short circuit, sibling rivalry, sixth sense, skeleton in the closet, sleep paralysis, sleepwalking, slippery slope, small talk, smear campaign, snowball effect, social anxiety, social distancing, social ladder, solitude, sonic boom, soulmate, spontaneous, stage fright, stalemate, static electricity, status quo, stereotype, stockholm syndrome, stowaway, stream of consciousness, street smart, stubborn, stunt double, subconscious, supply and demand, surface tension, surrender, survival of the fittest, suspense, swan song, symbiosis, sympathy, 
 teamwork, telepathy, teleportation, temptation, terms and conditions, terraforming, third wheel, throwback, time capsule, time traveler, tip of the iceberg, tradition, trauma, trespassing, trial and error, tunnel vision, turbulence, turning point, 
 ultimatum, uncanny valley, uncertainty, underdog, undercover, unemployment, unrequited love, urban legend, utopia, vanity, vendetta, vertigo, vicious cycle, victory lap, viral video, virtual reality, void, voodoo, vulnerability, 
-walk of shame, wanderlust, warranty, weakness, whiplash, white lie, white noise, wild goose chase, willpower, wisdom, wishful thinking, witch hunt, witness protection, workaholic, world peace, worst case scenario, writer's block, zen, zero gravity
+walk of shame, wanderlust, warranty, weakness, whiplash, white lie, white noise, wild goose chase, willpower, wisdom, wishful thinking, witch hunt, witness protection, workaholic, world peace, worst case scenario, writer's block, zen, zero gravity,
+abstract, awkward, bankrupt, caption, cute, echo, fashion, future, glitch, group project, horoscope, invisible, middle ages, monday, noise, number, promotion, romance, secret, silence, success, surprise, symphony, tractor beam, zodiac
 `

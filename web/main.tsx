@@ -2,7 +2,7 @@ import '@fontsource-variable/grandstander'
 import '@fontsource-variable/nunito'
 import './styles.css'
 import { render, type JSX } from 'preact'
-import { startBeat, Wiggle } from './boil.tsx'
+import { startBeat } from './boil.tsx'
 import { Home, ProfileEditor } from './home.tsx'
 import { Logo } from './icons.tsx'
 import { RoomPage } from './room.tsx'
@@ -23,7 +23,7 @@ function App(): JSX.Element {
       <form class="card" onSubmit={(e) => { e.preventDefault(); readyToJoin.value = path.value }}>
         <p class="invited">You're invited to room <code>{code}</code></p>
         <ProfileEditor />
-        <button class="primary big" type="submit"><Wiggle>Join room</Wiggle></button>
+        <button class="primary big" type="submit">Join room</button>
         <button class="second big" type="button" onClick={() => go('/')}>Back</button>
       </form>
     </main>
