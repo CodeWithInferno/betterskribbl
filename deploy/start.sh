@@ -9,7 +9,6 @@ field() { sed -E "s/.*\"$1\": *\"([^\"]+)\".*/\1/"; }
 HOSTS=$(meta instance/attributes/game-host)
 ORIGINS=$(meta instance/attributes/game-origins)
 VERSION=$(meta instance/attributes/game-version)
-IP=$(meta instance/network-interfaces/0/ip)
 DIR=/var/lib/game; mkdir -p "$DIR/src" "$DIR/caddy"; cd "$DIR"
 
 TOKEN=$(meta instance/service-accounts/default/token | tr -d '\n' | field access_token)
@@ -26,19 +25,19 @@ fi
 
 iptables -C INPUT -p tcp -m multiport --dports 80,443 -j ACCEPT 2>/dev/null || iptables -A INPUT -p tcp -m multiport --dports 80,443 -j ACCEPT
 iptables -C INPUT -p udp --dport 443 -j ACCEPT 2>/dev/null || iptables -A INPUT -p udp --dport 443 -j ACCEPT
-docker network inspect game >/dev/null 2>&1 || docker network create game
 
+# Both use the machine's own network: Docker's would cost a second pass over every stroke.
 # Stopping hands every room over through the database; the new server picks them up.
 docker stop -t 15 game >/dev/null 2>&1 || true
 docker rm game >/dev/null 2>&1 || true
-docker run -d --name game --network game --restart always --env-file env -e ALLOWED_ORIGINS="$ORIGINS" \
-  -p "$IP:8080:8080" --ulimit nofile=100000:100000 --log-opt max-size=20m --log-opt max-file=5 "game:$VERSION"
+docker run -d --name game --network host --restart always --env-file env -e ALLOWED_ORIGINS="$ORIGINS" \
+  --ulimit nofile=100000:100000 --log-opt max-size=20m --log-opt max-file=5 "game:$VERSION"
 
-printf '%s {\n  reverse_proxy game:8080 {\n    stream_close_delay 5m\n  }\n}\n' "$HOSTS" > caddy/Caddyfile
+printf '%s {\n  reverse_proxy localhost:8080 {\n    stream_close_delay 5m\n  }\n}\n' "$HOSTS" > caddy/Caddyfile
 if docker inspect caddy >/dev/null 2>&1; then
   docker start caddy; docker exec caddy caddy reload --config /etc/caddy/Caddyfile
 else
-  docker run -d --name caddy --network game --restart always -p 80:80 -p 443:443 -p 443:443/udp \
+  docker run -d --name caddy --network host --restart always \
     -v "$DIR/caddy:/etc/caddy" -v caddy_data:/data --ulimit nofile=100000:100000 --log-opt max-size=20m caddy:2-alpine
 fi
 docker image prune -af --filter 'until=168h' >/dev/null
