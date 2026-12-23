@@ -8,7 +8,7 @@ const split = (text: string): string[] => [
   ...new Set(text.split(/[,\n]/).map((w) => w.trim()).filter(Boolean)),
 ]
 
-/** The words a host gets with "Hard only". They are also part of the normal English list. */
+/** The words of the "Hard" level. They are also part of the normal English list. */
 export const HARD_WORDS: ReadonlySet<string> = new Set(split(hard))
 
 export const STARTER_WORDS: Record<Language, string[]> = {

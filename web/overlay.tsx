@@ -98,8 +98,8 @@ function Lobby({ connection, view }: Props): JSX.Element {
           <label>
             Word level
             <select value={settings.hardOnly ? 'hard' : 'all'} onChange={(e) => change({ hardOnly: e.currentTarget.value === 'hard' })}>
-              <option value="all">Easy to hard</option>
-              <option value="hard">Hard only</option>
+              <option value="all">All</option>
+              <option value="hard">Hard</option>
             </select>
           </label>
         )}

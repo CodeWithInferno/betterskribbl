@@ -60,7 +60,7 @@ browser  <— WebSocket —>  Node server (rooms in memory)  — every 3 s —> 
 
 `deploy/start.sh` does exactly that on one Google Cloud machine: it builds this repo, runs it behind Caddy with a certificate, and hands rooms over on every update.
 
-Words can be added or switched off in the `words` table. Hard ones for "Hard only" are in `server/words/hard.ts`. Player reports arrive in `reports`.
+Words can be added or switched off in the `words` table. Those for the "Hard" level are in `server/words/hard.ts`. Player reports arrive in `reports`.
 
 ## Contributing
 
