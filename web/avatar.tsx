@@ -16,6 +16,10 @@ const o = (x: number, y: number, rx: number, ry = rx): string => {
 
 type Skin = string | { base: string; size: number; marks: JSX.Element }
 const stripe = (y: number, color: string): JSX.Element => <path d={`M-4 ${y}h48`} stroke={color} stroke-width="7.500" />
+/** Two shades in slanting stripes. */
+const slanted = (base: string, shade: string): Skin => ({
+  base, size: 16, marks: <path d="M-4 12L12-4M-4 28L28-4M4 36L36 4" stroke={shade} stroke-width="5.500" />,
+})
 const SKINS: Skin[] = [
   '#ff3b3b', '#ff8b1f', '#ffe11f', '#58e02f', '#1fd8a0', '#1fe5ff', '#4a78ff', '#c04bff', '#ff7fd4', '#b9753f', '#f5c9a0', '#e9ecf2',
   '#a31621', '#ff6f61', '#ffb3a7', '#ffc531', '#fff3a3', '#b6f23c', '#2f9e44', '#1b5e3b', '#a8f0c6', '#0f8b8d', '#a5e3ff', '#2446c7',
@@ -27,6 +31,9 @@ const SKINS: Skin[] = [
   { base: '#ff7fd4', size: 18, marks: <path d={o(5, 5, 3) + o(14, 14, 3)} fill="#fff" /> },
   { base: '#241a52', size: 26, marks: <path d="M7 3l1 4 4 1-4 1-1 4-1-4-4-1 4-1zM19 15l1 3 3 1-3 1-1 3-1-3-3-1 3-1z" fill="#ffe98a" /> },
   { base: '#58e02f', size: 20, marks: <path d="M0 4c5 7 15 7 20 0M-10 14c5 7 15 7 20 0M10 14c5 7 15 7 20 0" stroke="#1f7d33" stroke-width="3" fill="none" /> },
+  '#ffffff', slanted('#ff3b3b', '#b3131c'), slanted('#ff8b1f', '#ffc06b'), slanted('#ffe11f', '#f5b400'), slanted('#58e02f', '#2f9418'), slanted('#1fd8a0', '#0f9c78'),
+  slanted('#1fe5ff', '#4aa9ff'), slanted('#4a78ff', '#2a3fd0'), slanted('#c04bff', '#e88bff'), slanted('#ff7fd4', '#e0479c'), slanted('#8d93a5', '#666c80'),
+  slanted('#b9753f', '#7a4a24'), slanted('#f5c9a0', '#e39a63'), slanted('#ffffff', '#d3d7e2'),
 ]
 const INK = '#111'
 const line = { fill: 'none', stroke: INK, 'stroke-width': 5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' } as const
@@ -116,6 +123,29 @@ const EYES: JSX.Element[] = [
   <g><path d="M20 28c20-5 40-5 60 0v17c-20 4-40 4-60 0z" fill="#1d2133" stroke={INK} stroke-width="4" /><path d="M79 31l14-6-4 9 7 6-17 2z" fill="#1d2133" stroke={INK} stroke-width="3" stroke-linejoin="round" />{ball(39, 36, 6, 5)}{ball(61, 36, 6, 5)}{dot(40, 36, 2)}{dot(60, 36, 2)}</g>,
   <g><path d="M22 27c10-3 19 1 28 4 9-3 18-7 28-4-1 14-7 22-15 21-6-1-9-6-13-6s-7 5-13 6c-8 1-14-7-15-21z" fill="#c04bff" stroke={INK} stroke-width="4" stroke-linejoin="round" />{ball(38, 37, 6, 5)}{ball(62, 37, 6, 5)}{dot(39, 37, 2)}{dot(61, 37, 2)}</g>,
   <g>{dot(38, 37, 5)}<path d="M52 30l19 12M71 30L52 42" stroke={INK} stroke-width="12" stroke-linecap="round" /><path d="M52 30l19 12M71 30L52 42" stroke="#f5c9a0" stroke-width="7" stroke-linecap="round" /></g>,
+  // The simplest ones, in solid ink
+  two((x) => <path d={`M${x - 7} 29h14v14h-14z`} fill={INK} stroke={INK} stroke-width="2" stroke-linejoin="round" />),
+  two((x) => <path d={`M${x} 26l9 17h-18z`} fill={INK} stroke={INK} stroke-width="3" stroke-linejoin="round" />),
+  <path d="M46 44C44 35 38 28 28 27c-1 10 5 19 18 17zM54 44c2-9 8-16 18-17 1 10-5 19-18 17z" fill={INK} stroke={INK} stroke-width="2" stroke-linejoin="round" />,
+  <path d="M46 28c-10 0-18 6-19 16 10 1 19-6 19-16zM54 28c10 0 18 6 19 16-10 1-19-6-19-16z" fill={INK} stroke={INK} stroke-width="2" stroke-linejoin="round" />,
+  <g>{dot(38, 38, 4)}{dot(62, 35, 9)}</g>,
+  <g>{dot(50, 27, 5)}{dot(38, 39, 5)}{dot(62, 39, 5)}</g>,
+  <g>{dot(33, 36, 5)}{dot(50, 35, 6)}{dot(67, 36, 5)}</g>,
+  two((x, s) => <path d={`M${x - s * 7} 41l${s * 14}-10`} {...line} stroke-width="6" />),
+  two((x, s) => <path d={`M${x - s * 7} 31l${s * 14} 10`} {...line} stroke-width="6" />),
+  <path d="M30 28c14 4 26 9 40 17M70 28c-14 4-26 9-40 17" {...line} stroke-width="6" />,
+  // One big one
+  <g><path d="M27 37c10-17 36-17 46 0-10 14-36 14-46 0z" {...white} stroke-width="5" />{dot(50, 36, 9)}<path d={o(53, 32, 2.5)} fill="#fff" /></g>,
+  <g><path d="M28 37c9-17 35-17 44 0-9 14-35 14-44 0z" fill={INK} /><path d="M56 29c4 1 7 3 8 6" {...line} stroke="#fff" stroke-width="4" /></g>,
+  // Looks
+  two((x, s) => <g>{dot(x, 41, 4)}<path d={`M${x - s * 4} 25c${s * 3}-4 ${s * 8}-4 ${s * 12} 0`} {...line} stroke-width="7" /></g>),
+  <path d="M28 33c6-4 15-1 19 9-7 4-17 1-19-9zM72 33c-6-4-15-1-19 9 7 4 17 1 19-9z" {...white} stroke-width="4.500" stroke-linejoin="round" />,
+  <g>{dot(38, 40, 6)}{dot(62, 40, 6)}<path d="M28 24l15 9c5 3 9 3 14 0l15-9" {...line} stroke-width="6" /></g>,
+  two((x, s) => <g>{dot(x, 39, 5)}<path d={`M${x - s * 8} 33c${s * 3}-10 ${s * 13}-11 ${s * 17}-1M${x + s * 6} 28l${s * 6}-5`} {...line} stroke-width="4" /></g>),
+  // Glasses
+  <g><path d="M20 33l8 2M80 33l-8 2M46 35h8" {...line} />{two((x) => <path d={o(x, 37, 10)} fill="#1d2133" stroke={INK} stroke-width="4" />)}<path d="M33 35l5-5M56 35l5-5" {...line} stroke="#8fa0c8" stroke-width="3" /></g>,
+  <g><path d="M46 34h8M20 32l6 2M80 32l-6 2" {...line} /><path d="M25 28h22v15H25zM54 28h22v15H54z" fill="#cfeaff" stroke={INK} stroke-width="5" stroke-linejoin="round" /><path d="M29 40l8-9M36 40l7-8M58 40l8-9M65 40l7-8" {...line} stroke="#fff" stroke-width="3" /></g>,
+  <g><path d="M21 27h58l-4 12c-3 9-18 9-21 0l-2-5h-4l-2 5c-3 9-18 9-21 0z" fill="#ffe11f" stroke={INK} stroke-width="4.500" stroke-linejoin="round" /><path d="M26 32h20M28 37h17M31 42h11M54 32h20M55 37h17M58 42h11" {...line} stroke-width="2.500" /></g>,
 ]
 const MOUTHS: JSX.Element[] = [
   <path d="M36 53c7 10 20 10 28 0" {...line} />,
@@ -194,6 +224,34 @@ const MOUTHS: JSX.Element[] = [
   // Lovely
   <g><path d="M39 56c7 6 15 6 22 0" {...line} /><path d={o(30, 53, 7, 4) + o(70, 53, 7, 4)} fill="#ff5c8a" opacity=".65" /><path d="M27 49v.1M32 50v.1M68 50v.1M73 49v.1" {...line} stroke-width="3" /></g>,
   <g><path d="M36 53h28c0 9-5 13-14 13s-14-4-14-13z" fill={INK} stroke={INK} stroke-width="4" stroke-linejoin="round" /><path d="M41 58c0 14-2 26-3 37M47 59v38M53 59v38M59 58c0 14 2 26 3 37" fill="none" stroke-width="6.500" stroke="#ff3b3b" /><path d="M47 59v38" stroke="#ffe11f" stroke-width="6.500" /><path d="M53 59v38" stroke="#58e02f" stroke-width="6.500" /><path d="M59 58c0 14 2 26 3 37" fill="none" stroke="#4a78ff" stroke-width="6.500" /></g>,
+  // The jaw and the cheeks
+  <g><path d="M24 48c5-1 9 0 11 3 1 6 1 11 0 17M76 48c-5-1-9 0-11 3-1 6-1 11 0 17" {...line} stroke-width="4.500" /><path d="M44 64c3-5 9-5 12 0" {...line} /></g>,
+  <g><path d="M43 63c4-3 10-3 14 0" {...line} /><path d="M27 57c4 11 13 17 23 17s19-6 23-17M50 69v4" {...line} stroke-width="4" /></g>,
+  <g><path d="M35 51c-5 4-5 11 0 15M65 51c5 4 5 11 0 15" {...line} />{dot(50, 59, 4)}</g>,
+  <path d="M34 51c5 3 5 11 0 14M66 51c-5 3-5 11 0 14M38 58c8 1 16 1 24 0" {...line} stroke-width="4.500" />,
+  <path d="M35 53c0 6 5 7 9 5h12c4 2 9 1 9-5" {...line} />,
+  // Solid ink
+  <path d="M40 53h20L50 66z" fill={INK} stroke={INK} stroke-width="4" stroke-linejoin="round" />,
+  <path d="M50 51l11 15H39z" fill={INK} stroke={INK} stroke-width="4" stroke-linejoin="round" />,
+  <path d="M27 46c6 7 13 9 23 9s17-2 23-9c1 14-8 23-23 23S26 60 27 46z" fill={INK} stroke={INK} stroke-width="3" stroke-linejoin="round" />,
+  <g><path d="M31 53h38c0 12-8 18-19 18s-19-6-19-18z" fill={INK} stroke={INK} stroke-width="3" stroke-linejoin="round" /><path d="M46 54h10v7H46z" fill="#fff" /></g>,
+  <g><path d={o(50, 60, 11, 11)} fill={INK} /><path d="M43 64c4-2 10-2 14 0-1 4-4 5-7 5s-6-1-7-5z" fill="#fff" /></g>,
+  <g><path d="M33 52h34v9c0 6-5 9-17 9s-17-3-17-9z" fill={INK} stroke={INK} stroke-width="3" stroke-linejoin="round" /><path d="M36 54h28v6H36z" fill="#fff" /></g>,
+  <path d="M46 55h8v7h-8z" fill={INK} stroke={INK} stroke-width="2" stroke-linejoin="round" />,
+  // Lines
+  <path d="M28 50c5 24 39 24 44 0" {...line} />,
+  <path d="M39 51c-1 19 23 19 22 0" {...line} stroke-width="5.500" />,
+  <path d="M41 64l9-12 9 12" {...line} />,
+  <path d="M36 54l7 9 7-8 7 8 7-9" {...line} />,
+  <path d="M29 58c14 2 28 2 42 0" {...line} />,
+  <path d="M44 59h12" {...line} stroke-width="6" />,
+  <path d="M30 53l3 6M38 58l2 6M46 61l1 6M55 61l-1 6M63 58l-2 6M71 53l-3 6" {...line} stroke-width="4.500" />,
+  <g><path d="M31 52c12 6 26 6 38 0-3 12-9 16-19 16s-16-4-19-16z" {...white} stroke-width="5" stroke-linejoin="round" /></g>,
+  <g><path d="M33 57c7 2 13 2 20 1" {...line} /><path d="M60 69c-10-7-7-15-1-11 4-6 11 0 1 11z" fill="#ff2f55" stroke={INK} stroke-width="3.500" stroke-linejoin="round" /></g>,
+  // Hair
+  <g><path d="M41 63c6 3 12 3 18 0" {...line} stroke-width="4" /><path d="M48 52c-9-4-17-2-18 6-1 10 0 18-3 27M52 52c9-4 17-2 18 6 1 10 0 18 3 27" {...line} stroke-width="6.500" /></g>,
+  <g><path d="M32 70c-3-14 3-20 18-20s21 6 18 20c-3 8-10 11-18 11s-15-3-18-11z" fill="#7a4a24" stroke={INK} stroke-width="4" /><path d="M40 60h20c1 9-3 12-10 12s-11-3-10-12z" fill="#f5c9a0" stroke={INK} stroke-width="3.500" /><path d="M45 65h10" {...line} stroke-width="3.500" /></g>,
+  <g><path d="M44 66c4 2 8 2 12 0" {...line} stroke-width="4" /><path d="M30 60c1-11 12-13 20-8 8-5 19-3 20 8-4 3-7 0-10-1-3 4-7 4-10 0-3 4-7 4-10 0-3 1-6 4-10 1z" fill="#2b3046" stroke={INK} stroke-width="3.500" stroke-linejoin="round" /></g>,
 ]
 /** A pair has a part behind the head and a part in front of it. */
 const HATS: (JSX.Element | null | [JSX.Element, JSX.Element])[] = [
@@ -277,6 +335,26 @@ const HATS: (JSX.Element | null | [JSX.Element, JSX.Element])[] = [
     <path d="M50-14l7 12 12-8 2 14 14-3-3 14 15 3-9 11 12 9-13 7 8 12-14 3 3 14-14-1-1 14H31l-1-14-14 1 3-14-14-3 8-12L0 38l12-9-9-11 15-3-3-14 14 3 2-14 12 8z" fill="#ffc531" stroke={INK} stroke-width="4" stroke-linejoin="round" />,
     <g />,
   ],
+  // Ears, horns and hair
+  <g stroke={INK} stroke-width="4" stroke-linejoin="round"><path d="M31 14C20-4 2-2 1 14c0 14 16 19 20 9 2-6-6-9-8-4 0-9 10-7 14 3zM69 14C80-4 98-2 99 14c0 14-16 19-20 9-2-6 6-9 8-4 0-9-10-7-14 3z" fill="#b9a58a" /><path d="M20 1l-3 7M9 4l3 6M3 13l7 1M80 1l3 7M91 4l-3 6M97 13l-7 1" fill="none" stroke-width="2.500" /></g>,
+  <g stroke={INK} stroke-width="4" stroke-linejoin="round"><path d={o(22, 7, 14) + o(78, 7, 14)} fill="#b9bccb" /><path d={o(23, 8, 7) + o(77, 8, 7)} fill="#ff9fd0" stroke-width="3" /></g>,
+  <g stroke={INK} stroke-width="4" stroke-linejoin="round"><path d="M33 13C20 6 8 14 8 28c0 12 5 20 11 18 6-3 4-14 9-22zM67 13c13-7 25 1 25 15 0 12-5 20-11 18-6-3-4-14-9-22z" fill="#8a5a33" /></g>,
+  <g stroke={INK} stroke-width="3" stroke-linejoin="round"><path d={o(20, 28, 10)} fill="#ff2f55" /><path d={o(28, 14, 11)} fill="#ff8b1f" /><path d={o(43, 6, 11)} fill="#ffe11f" /><path d={o(59, 6, 11)} fill="#58e02f" /><path d={o(73, 14, 11)} fill="#2c8de7" /><path d={o(81, 28, 10)} fill="#c04bff" /></g>,
+  <path d="M20 27l-8-3M24 18l-8-7M32 12l-5-9M42 9L40-2M51 8V-3M60 9l3-11M69 13l6-9M77 19l8-6M81 28l8-3" {...line} stroke-width="3.500" />,
+  <g stroke={INK} stroke-width="4" stroke-linejoin="round"><path d="M24 25L21-3l9 5 6-7 7 6 7-7 7 7 7-6 6 7 9-5-3 28c-5-7-9-9-14-10-8-1-16-1-24 0-5 1-9 3-14 10z" fill="#ffd968" /></g>,
+  <g stroke={INK} stroke-width="4" stroke-linejoin="round"><path d="M19 35L4 24l14-3L8 2l19 9L33-14l12 20 6-26 8 26L70-12l5 23 18-8-9 18 13 5-16 9c-4-11-12-18-31-18S23 24 19 35z" fill="#8fe3ff" /><path d="M35-3l4 10M52-9v12M67-2l-3 9" fill="none" stroke="#fff" stroke-width="3" /></g>,
+  [<g stroke={INK} stroke-width="4" stroke-linejoin="round"><path d="M14 54h16v13H14zM70 54h16v13H70z" fill="#8d93a5" /><path d="M7 51h8v19H7zM85 51h8v19h-8z" fill="#666c80" /></g>, <g />],
+  // Food on the head
+  <g stroke={INK} stroke-width="4" stroke-linejoin="round"><path d="M25-6c16-8 34-8 50 0L51 23z" fill="#ffd14a" /><path d="M22-3c16-10 40-10 56 0l-2-8c-16-9-36-9-52 0z" fill="#d98a3a" /><path d={o(42, 1, 4) + o(57, 2, 4) + o(50, 11, 3.500)} fill="#e23b34" stroke-width="2" /></g>,
+  <g stroke={INK} stroke-width="4" stroke-linejoin="round"><path d="M20 14L70-14c7 6 9 15 8 27-19 4-39 4-58 1z" fill="#ffc531" /><path d="M20 14c19 3 39 3 58-1l-1 9c-19 4-38 4-56 0z" fill="#ffab1a" /><path d={o(52, 6, 5) + o(67, 1, 4) + o(38, 11, 3)} fill="#e08a00" stroke-width="2" /></g>,
+  <g stroke={INK} stroke-width="4" stroke-linejoin="round"><path d="M50-7c-20-6-29 4-28 15s14 15 28 15 27-4 28-15-8-21-28-15z" fill="#ff8b1f" /><path d="M40-7c-7 9-7 20-1 29M60-7c7 9 7 20 1 29" fill="none" stroke-width="3" /><path d="M48-7c0-6 2-10 9-13l4 4c-5 2-6 5-6 9z" fill="#2f9e44" /><path d="M42 6l4-4 3 4M54 6l4-4 3 4M42 13c5 4 11 4 16 0" fill="none" stroke-width="3" /></g>,
+  <g stroke={INK} stroke-width="4" stroke-linejoin="round"><path d="M39 18c-4-14 3-28 20-33 4 3 5 6 4 9-6 6-7 14-9 25-5 2-10 2-15-1z" fill="#ff3b3b" /><path d="M57-14c0-5 4-7 8-6l1 5-3 6z" fill="#2f9e44" /><path d="M46 4c1-4 3-7 6-10" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" /></g>,
+  <g stroke={INK} stroke-width="4" stroke-linejoin="round"><path d="M24 23c-5-7 0-12 6-12-3-7 2-11 9-10-1-7 5-9 7-15 5 3 11 7 9 13 8-2 12 5 8 11 8 0 13 6 9 13-16 4-32 4-48 0z" fill="#7a4a24" /><path d="M35 11c9 3 20 3 28 0M42 1c5 2 9 2 14 0" fill="none" stroke-width="3" /><path d="M20-2v.1M80 0v.1M75-9v.1" stroke-width="4" stroke-linecap="round" /></g>,
+  <g stroke={INK} stroke-width="4" stroke-linejoin="round"><path d="M66 22V-4c0-13-24-13-23 1" fill="none" stroke-width="14" stroke-linecap="round" /><path d="M66 22V-4c0-13-24-13-23 1" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" /><path d="M63 17l6-5M63 7l6-5M64-5l5-5M54-14l3 6M43-8l5 4" fill="none" stroke="#ff3b3b" stroke-width="4" /></g>,
+  // Friends and costumes
+  <g stroke={INK} stroke-width="4" stroke-linejoin="round"><path d="M27 20C24 0 35-13 50-13S76 0 73 20c-3 6-6 6-8 1-3 6-7 6-9 0-3 7-9 7-11 0-3 6-6 5-9 0-2 5-6 5-9-1z" fill="#58e02f" /><path d="M41 2v3M59 2v3" stroke-linecap="round" stroke-width="5" /><path d="M43 10c4 4 10 4 14 0" fill="none" stroke-linecap="round" /><path d="M36-2c2-4 5-6 8-7" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" /></g>,
+  <g stroke={INK} stroke-width="4" stroke-linejoin="round"><path d="M23 20C26-4 48-16 84-10c-4 5-10 6-12 10 3 6 4 13 5 20z" fill="#2f9e44" /><path d="M18 21l8-9 7 7 8-8 9 8 9-8 8 8 7-7 8 9c-21 6-43 6-64 0z" fill="#ff3b3b" /><path d={o(87, -9, 5)} fill="#ffe11f" /></g>,
+  <g stroke={INK} stroke-width="4" stroke-linejoin="round"><path d="M30 17C31 2 42-9 50-14c5 7 16 15 20 31-13 4-27 4-40 0z" fill="#2b3046" /><path d="M10 20c13-3 67-3 80 0-10 9-70 9-80 0z" fill="#2b3046" /><path d="M31 14c12 4 26 4 38 0" fill="none" stroke="#58e02f" stroke-width="5" /><path d="M46 11h9v8h-9z" fill="#ffc531" stroke-width="2.500" /></g>,
 ]
 
 /** Shoulders and head. The colour is its own drawing, a little off the outline, as if filled in by hand. */
