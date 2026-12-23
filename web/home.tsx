@@ -2,7 +2,9 @@ import type { JSX } from 'preact'
 import { useState } from 'preact/hooks'
 import { AVATAR_PARTS, LANGUAGES, type Avatar, type Language } from '../shared/protocol.ts'
 import { AvatarFace } from './avatar.tsx'
+import { HowToPlay } from './howto.tsx'
 import { Arrow, Icon, Logo } from './icons.tsx'
+import { NEWS } from './news.ts'
 import { GAME_SERVER, go, newRoom } from './route.ts'
 import { preferences, roomLeft, saveSeat, setPreferences } from './storage.ts'
 
@@ -130,18 +132,22 @@ function About(): JSX.Element {
   return (
     <div class="about">
       <section>
-        <h2>How to play</h2>
-        <svg class="demo" viewBox="0 0 280 110" aria-hidden="true">
-          <path pathLength="1" d="M14 98C50 90 78 20 102 14c22 14 34 62 60 78 18-8 24-34 40-40 22 4 30 34 62 44" />
-        </svg>
-        <ol>
-          <li>When it's your turn, pick a word and draw it. No letters!</li>
-          <li>When it isn't, type what you think it is. Faster is worth more.</li>
-          <li>Everyone draws once a round. Most points at the end wins.</li>
-        </ol>
+        <h2><Icon name="question" />How to play</h2>
+        <HowToPlay />
       </section>
       <section>
-        <h2>About</h2>
+        <h2><Icon name="news" />News</h2>
+        <div class="news" tabIndex={0} role="region" aria-label="News">
+          {NEWS.map(({ title, date, lines }) => (
+            <article key={date}>
+              <header><h3>{title}</h3><time>{date}</time></header>
+              <ul>{lines.map((line) => <li key={line}>{line}</li>)}</ul>
+            </article>
+          ))}
+        </div>
+      </section>
+      <section>
+        <h2><Icon name="info" />About</h2>
         <p>A free drawing and guessing game for friends and strangers. Your place in a room is safe: switch apps, lose signal or refresh, and you come straight back with your score.</p>
         <p>Make a private room to choose the players, rounds, time, hints, mode and your own words.</p>
         <p>It's open source. <a href="https://github.com/CodeWithInferno/betterskribbl">See the code, report a bug or add words</a>.</p>

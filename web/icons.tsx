@@ -16,13 +16,16 @@ const PATHS = {
   send: 'M3 12l18-9-6 18-4-7zM11 14l10-11',
   link: 'M9 15l6-6M10 7c3-4 6-5 9-2 2 3 1 5-3 8M14 17c-3 4-6 5-9 2-2-3-1-5 3-8',
   dice: 'M12 2l9 5-1 10-8 5-8-5L3 7zM3 7l9 5 9-5M12 12v10M12 6.500v.01M7 13v.01M8 17v.01M17 14v.01',
+  question: 'M6 8c0-7 12-7 12 0 0 4-6 4-6 8M12 20.500v.01',
+  news: 'M4 5c4-1 8-1 12 0v13c0 2 4 2 4 0V9h-4M4 5v13c0 1 1 2 2 2h12M7 9h6M7 13h6M7 16h4',
+  info: 'M12 3c5 0 9 4 9 9s-4 9-9 9-9-4-9-9 4-9 9-9zM12 11v6M12 7v.01',
   close: 'M5 5c5 5 9 9 14 14M19 5C14 10 10 14 5 19',
 } as const
 
 const ICONS = Object.fromEntries(Object.entries(PATHS).map(([name, d]) => [name, <path d={d} />])) as Record<keyof typeof PATHS, JSX.Element>
 
 /** The others belong to controls that stand still. */
-const FIDGETS: ReadonlySet<string> = new Set(['brush', 'fill', 'undo', 'redo', 'clear', 'mute', 'settings', 'dice'])
+const FIDGETS: ReadonlySet<string> = new Set(['brush', 'fill', 'undo', 'redo', 'clear', 'mute', 'settings', 'dice', 'question', 'news', 'info'])
 
 export function Icon({ name }: { name: keyof typeof PATHS }): JSX.Element {
   return (
