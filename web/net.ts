@@ -5,12 +5,15 @@
 import { batch, signal } from '@preact/signals'
 import {
   applyOp, OP, type Action, type ChatLine, type ClientMessage, type JoinRefusal, type Op,
-  type ServerMessage, type View,
+  type ServerMessage, type View, wordText,
 } from '../shared/protocol.ts'
 import { GAME_SERVER } from './route.ts'
 import { forgetSeat, keepDrawings, preferences, readDrawings, readSeat, roomLeft, saveSeat } from './storage.ts'
 
 const PONG_WAIT_MS = 2500
+/** Just under what the server allows, see `chats` in server/index.ts. */
+const CHAT_BURST = 5
+const CHAT_PACE_MS = 1100
 const FLUSH_MS = 30
 const QUIET_CHECK_MS = 10_000
 
@@ -55,6 +58,9 @@ export class Connection {
   private turn = -1
   private unsentChat: { id: number; turn: number; text: string }[] = []
   private lastChatId = 0
+  /** The newest line sent over this connection, and the timer for those still waiting. */
+  private lastChatSent = 0
+  private chatTimer = 0
   private readonly quietTimer: number
 
   constructor(code: string) {
@@ -87,6 +93,7 @@ export class Connection {
     clearTimeout(this.retryTimer)
     clearTimeout(this.pongTimer)
     clearTimeout(this.flushTimer)
+    clearTimeout(this.chatTimer)
     this.socket?.close()
   }
 
@@ -108,7 +115,27 @@ export class Connection {
     this.lastChatId = Math.max(this.lastChatId + 1, Date.now())
     const line = { id: this.lastChatId, turn: this.view.value?.turn ?? 0, text }
     this.unsentChat.push(line)
-    if (this.online.value) this.send({ t: 'chat', ...line })
+    // Behind what was typed offline, if some of that is still waiting.
+    if (this.online.value && !this.chatTimer) this.sendChat(1)
+  }
+
+  /** The server takes a short burst and then one line a second, so many lines typed offline go in turns. */
+  private sendChat(atOnce: number): void {
+    clearTimeout(this.chatTimer)
+    this.chatTimer = 0
+    // Guesses at a word that is over are of no use to anyone.
+    if (this.view.value?.phase === 'drawing') this.unsentChat = this.unsentChat.filter((line) => line.turn === this.view.value!.turn)
+    const waiting = this.unsentChat.filter((line) => line.id > this.lastChatSent)
+    for (const line of waiting.slice(0, atOnce)) {
+      this.send({ t: 'chat', ...line })
+      this.lastChatSent = line.id
+    }
+    if (waiting.length > atOnce) this.chatTimer = window.setTimeout(() => this.sendChat(1), CHAT_PACE_MS)
+  }
+
+  /** Something was drawn this turn, even if it is gone again: enough not to be skipped as idle. */
+  get hasDrawn(): boolean {
+    return this.drawSeq > 0 || this.queue.length > 0
   }
 
   undo(): void {
@@ -187,6 +214,8 @@ export class Connection {
     clearTimeout(this.retryTimer)
     clearTimeout(this.pongTimer)
     this.pongTimer = 0
+    clearTimeout(this.chatTimer)
+    this.chatTimer = 0
     this.online.value = false
     const old = this.socket
     this.socket = null
@@ -212,6 +241,8 @@ export class Connection {
       clearTimeout(giveUp)
       if (socket !== this.socket) return
       this.socket = null
+      clearTimeout(this.chatTimer)
+      this.chatTimer = 0
       this.online.value = false
       if (!this.stopped && !this.ending.value) this.retry()
     }
@@ -233,6 +264,7 @@ export class Connection {
         return
       case 'view':
         this.setView(message.view)
+        this.keepDrawing(message.view)
         return
       case 'draw':
         if (message.turn !== this.turn) return
@@ -288,7 +320,6 @@ export class Connection {
     }
     this.deadline.value = performance.now() + view.remainMs
     this.view.value = view
-    this.keepDrawing(view)
   }
 
   private keepDrawing(view: View): void {
@@ -296,7 +327,7 @@ export class Connection {
     if (view.phase !== 'reveal' || !word || this.actions.length === 0) return
     if (this.drawings.value.some((d) => d.turn === turn)) return
     const artist = view.players.find((p) => p.id === view.drawerId)?.name ?? ''
-    this.drawings.value = [...this.drawings.value, { turn, word, artist, actions: this.actions.slice() }].slice(-DRAWINGS_KEPT)
+    this.drawings.value = [...this.drawings.value, { turn, word: wordText(word, view.settings.mode), artist, actions: this.actions.slice() }].slice(-DRAWINGS_KEPT)
     keepDrawings(this.code, this.drawings.value)
   }
 
@@ -321,6 +352,7 @@ export class Connection {
     this.online.value = true
     this.keepDrawing(message.view)
     this.canvas?.reset(this.actions)
-    for (const line of this.unsentChat) this.send({ t: 'chat', ...line })
+    this.lastChatSent = 0
+    this.sendChat(CHAT_BURST)
   }
 }

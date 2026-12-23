@@ -7,8 +7,9 @@ export default defineConfig({
   server: {
     host: true,
     proxy: {
-      '/api': 'http://localhost:3100',
-      '/ws': { target: 'ws://localhost:3100', ws: true },
+      // The server only answers pages from its own address, so it must see the one the browser asked for.
+      '/api': { target: 'http://localhost:3100', changeOrigin: false },
+      '/ws': { target: 'ws://localhost:3100', ws: true, changeOrigin: false },
     },
   },
 })

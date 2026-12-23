@@ -3,8 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import type { View } from '../shared/protocol.ts'
 import { Icon } from './icons.tsx'
 import type { Connection } from './net.ts'
-import { preferences } from './storage.ts'
-import { mask } from './swears.ts'
+import { shown } from './swears.ts'
 import { draft } from './tools.ts'
 
 export function ChatLog({ connection, muted }: { connection: Connection; muted: ReadonlySet<string> }): JSX.Element {
@@ -14,7 +13,6 @@ export function ChatLog({ connection, muted }: { connection: Connection; muted: 
   const lines = connection.chat.value.filter((line) => !line.from || !muted.has(line.from))
   const newest = lines.at(-1)?.id
   const view = connection.view.value
-  const show = preferences.value.hideSwears ? mask : (text: string) => text
   // Only the newest message about a vote carries the button.
   const newestVote = new Map(lines.flatMap((line) => (line.vote ? [[line.vote, line.id] as const] : [])))
   // Follow new messages, unless the player scrolled up to read.
@@ -42,9 +40,9 @@ export function ChatLog({ connection, muted }: { connection: Connection; muted: 
     >
       {lines.map((line) => (
         <p key={line.id} class={`${line.kind}${line.inside ? ' inside' : ''}`}>
-          {line.from && <b>{show(line.name)}</b>} {show(line.text)}
+          {line.from && <b>{shown(line.name)}</b>} {shown(line.text)}
           {line.vote && line.vote !== view?.me && line.id === newestVote.get(line.vote) && view?.votes[line.vote] === false && (
-            <button class="vote" onClick={() => connection.send({ t: 'kick', id: line.vote!, ban: false })}>Vote too</button>
+            <button class="vote" onClick={() => connection.send({ t: 'kick', id: line.vote!, ban: false })}>{view.hostId === view.me ? 'Kick' : 'Vote too'}</button>
           )}
         </p>
       ))}

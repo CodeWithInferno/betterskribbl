@@ -12,10 +12,11 @@ const MIN_STEP = 3
 export function Board({ connection, canDraw }: { connection: Connection; canDraw: boolean }): JSX.Element {
   const canvas = useRef<HTMLCanvasElement>(null)
   const cursor = useRef<HTMLDivElement>(null)
+  const picture = useRef<Raster | null>(null)
   const stroke = useRef<{ pointer: number; x: number; y: number } | null>(null)
 
   useEffect(() => {
-    const raster = new Raster(canvas.current!)
+    const raster = (picture.current = new Raster(canvas.current!))
     connection.canvas = {
       reset: (actions) => raster.reset(actions),
       apply: (op) => raster.apply(op, connection.actions),
@@ -58,7 +59,8 @@ export function Board({ connection, canDraw }: { connection: Connection; canDraw
     const [x, y] = locate(event, box)
     const ink = event.button === 2 ? otherColor.value : color.value
     if (tool.value === 'fill') {
-      if (x >= 0 && x < WIDTH && y >= 0 && y < HEIGHT) connection.draw([OP.fill, ink, x, y])
+      // Filling with the colour that is there changes nothing, and undo would seem broken.
+      if (x >= 0 && x < WIDTH && y >= 0 && y < HEIGHT && picture.current?.colorAt(x, y) !== ink) connection.draw([OP.fill, ink, x, y])
       return
     }
     canvas.current!.setPointerCapture(event.pointerId)

@@ -29,6 +29,8 @@ const newRooms = new RateLimit(20, 60_000)
 // On Vercel one entrance can take many knocks, see `retry` in the protocol.
 const joins = new RateLimit(process.env.VERCEL ? 1200 : 120, 60_000)
 const KNOCKS_BEFORE_TAKING_OVER = 15
+/** How long a browser may take to show it is still there before its seat is given to another tab. */
+const SIGN_OF_LIFE_MS = 2000
 const openSockets = new Map<string, number>()
 const MAX_SOCKETS_PER_IP = 80
 
@@ -171,6 +173,21 @@ function connected(ws: WebSocket, ip: string): void {
     close(): void {
       ws.close()
     },
+    isThere(): Promise<boolean> {
+      if (ws.readyState !== ws.OPEN) return Promise.resolve(false)
+      return new Promise((answer) => {
+        const done = (isThere: boolean) => (): void => {
+          clearTimeout(timer)
+          ws.off('pong', heard).off('message', heard).off('close', gone)
+          answer(isThere)
+        }
+        const heard = done(true)
+        const gone = done(false)
+        const timer = setTimeout(gone, SIGN_OF_LIFE_MS)
+        ws.on('pong', heard).on('message', heard).on('close', gone)
+        ws.ping()
+      })
+    },
   }
 
   async function join(message: Extract<ClientMessage, { t: 'join' }>): Promise<void> {
@@ -178,13 +195,21 @@ function connected(ws: WebSocket, ip: string): void {
     if (!isCode(message.code)) return player.send({ t: 'refused', reason: 'gone' })
     if (!joins.allow(ip)) return player.send({ t: 'retry', soon: false })
     isJoining = true
-    const found = await registry.find(message.code, message.knocks > KNOCKS_BEFORE_TAKING_OVER)
+    const seat = typeof message.seat === 'string' ? message.seat.slice(0, 64) : null
+    let isFirm = message.firm === true
+    let found = await registry.find(message.code, message.knocks > KNOCKS_BEFORE_TAKING_OVER)
+    // The tab that had this seat may have lost its signal and been closed without a word: then the
+    // seat is still this player's. A tab that answers keeps it.
+    const sitting = seat && !isFirm && typeof found === 'object' ? found.sittingAt(seat) : undefined
+    if (sitting) {
+      isFirm = !(await sitting.isThere())
+      found = await registry.find(message.code, message.knocks > KNOCKS_BEFORE_TAKING_OVER)
+    }
     isJoining = false
     if (ws.readyState !== ws.OPEN) return
     if (found === 'busy') return player.send({ t: 'retry', soon: IS_VERCEL && !registry.isClosing })
     if (found === 'gone') return player.send({ t: 'refused', reason: 'gone' })
-    const seat = typeof message.seat === 'string' ? message.seat.slice(0, 64) : null
-    const result = found.join({ seat, firm: message.firm === true, name: message.name, avatar: message.avatar, ip }, player, Date.now())
+    const result = found.join({ seat, firm: isFirm, name: message.name, avatar: message.avatar, ip }, player, Date.now())
     if (result === 'full' || result === 'banned') return player.send({ t: 'refused', reason: result })
     room = found
     seatId = result

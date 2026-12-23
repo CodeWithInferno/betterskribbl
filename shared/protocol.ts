@@ -20,7 +20,8 @@ export const COLOR_NAMES = [
 ] as const
 
 export type Avatar = [color: number, eyes: number, mouth: number, hat: number]
-export const AVATAR_PARTS: Avatar = [12, 14, 13, 10]
+/** How many of each `web/avatar.tsx` can draw. Only ever goes up: saved looks refer to positions. */
+export const AVATAR_PARTS: Avatar = [40, 71, 67, 55]
 
 export const LANGUAGES = {
   en: 'English', bg: 'Български', cs: 'Čeština', da: 'Dansk', de: 'Deutsch', el: 'Ελληνικά',
@@ -70,7 +71,14 @@ export const DEFAULT_SETTINGS: Settings = {
 
 export function parseCustomWords(text: string): string[] {
   const words = text.split(/[,\n]/).map((w) => w.trim().replace(/\s+/g, ' '))
-  return [...new Set(words.filter((w) => w.length > 0 && w.length <= MAX_WORD_LENGTH))]
+  // Guessing ignores case and most punctuation, so "Cat" and "cat" are one word and "???" is none.
+  const usable = words.filter((w) => w.length <= MAX_WORD_LENGTH && /[^\s'’.!?\-_]/.test(w))
+  return [...new Map(usable.reverse().map((w) => [w.toLowerCase(), w])).values()].reverse()
+}
+
+/** Combination mode joins its two words with a plus. Elsewhere a plus belongs to the word, as in "C++". */
+export function wordText(word: string, mode: Mode): string {
+  return mode === 'combination' ? word.replace('+', ' + ') : word
 }
 
 export type Phase = 'lobby' | 'choosing' | 'drawing' | 'reveal' | 'paused' | 'podium'
@@ -85,6 +93,9 @@ export type PlayerView = {
   guessed: boolean
   online: boolean
 }
+
+/** How a game ended. Kept apart from the players, who may leave while it is on show. */
+export type Result = Pick<PlayerView, 'id' | 'name' | 'avatar' | 'score'>
 
 export type ChatLine = {
   id: number
@@ -121,6 +132,8 @@ export type View = {
   /** Players with an open vote to kick them, and whether I have voted already. */
   votes: Record<string, boolean>
   players: PlayerView[]
+  /** Best first, only while the podium is shown. */
+  results: Result[] | null
 }
 
 export type ReportReason = 'chat' | 'spam' | 'drawing' | 'name' | 'cheating'

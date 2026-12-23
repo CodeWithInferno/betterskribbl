@@ -8,14 +8,14 @@
 import { createHash, randomBytes, randomInt } from 'node:crypto'
 import {
   applyOp, AVATAR_PARTS, charactersOf, DEFAULT_SETTINGS, DRAWER_IDLE_MS, LANGUAGES, MAX_CUSTOM_WORDS_LENGTH,
-  MIN_CUSTOM_ONLY_WORDS, MODES, OP, parseCustomWords, SETTING_CHOICES,
+  MIN_CUSTOM_ONLY_WORDS, MODES, OP, parseCustomWords, SETTING_CHOICES, wordText,
 } from '../shared/protocol.ts'
 import type {
-  Action, Avatar, ChatLine, ClientMessage, Op, Phase, ServerMessage, Settings, TurnEnd, View,
+  Action, Avatar, ChatLine, ClientMessage, Op, Phase, Result, ServerMessage, Settings, TurnEnd, View,
 } from '../shared/protocol.ts'
 import type { MatchResult, Report } from './db.ts'
 import { isValidOp } from './ops.ts'
-import { clean, isLetter, matchGuess, normalize } from './text.ts'
+import { clean, cut, isLetter, matchGuess, normalize, withoutSymbols } from './text.ts'
 
 const SECOND = 1000
 const CHOOSE_MS = 20 * SECOND
@@ -83,11 +83,18 @@ export type RoomState = {
   chat: StoredLine[]
   lineId: number
   matchStartedAt: number
+  /** The podium, best first. Missing in rooms saved before it existed. */
+  results?: Result[] | null
   emptySince: number
   savedAt: number
 }
 
-export type Player = { send(message: ServerMessage): void; close(): void }
+export type Player = {
+  send(message: ServerMessage): void
+  close(): void
+  /** Asks the browser for a sign of life: a connection can be dead long before anyone is told. */
+  isThere(): Promise<boolean>
+}
 
 export type RoomEffects = {
   words(language: Settings['language']): readonly string[]
@@ -201,6 +208,13 @@ export class Room {
     return seat.id
   }
 
+  /** Who sits in the seat of this token right now, if anyone is connected there. */
+  sittingAt(token: string): Player | undefined {
+    const tokenHash = hashSecret(token)
+    const seat = this.state.seats.find((x) => x.tokenHash === tokenHash)
+    return seat && this.players.get(seat.id)
+  }
+
   /** The connection dropped. The seat stays. */
   disconnected(seatId: string, player: Player, now: number): void {
     if (this.players.get(seatId) !== player) return
@@ -251,7 +265,7 @@ export class Room {
     const taken = new Set(this.state.seats.map((x) => normalize(x.name)))
     for (let n = 1; ; n++) {
       const end = n === 1 ? '' : ` ${n}`
-      const free = name.slice(0, 20 - end.length).trimEnd().toWellFormed() + end
+      const free = cut(name, 20 - end.length).trimEnd() + end
       if (!taken.has(normalize(free))) return free
     }
   }
@@ -259,7 +273,7 @@ export class Room {
   /** Like "guinea pig": a word from the game itself. */
   private randomName(): string {
     const words = this.effects.words(this.state.settings.language)
-    return words[randomInt(words.length)]!.slice(0, 20).toWellFormed()
+    return cut(words[randomInt(words.length)]!, 20)
   }
 
   private removeSeat(seat: Seat, how: 'left' | 'kicked'): void {
@@ -316,12 +330,13 @@ export class Room {
       case 'host':
         if (!isHost || !this.players.has(String(message.id))) return
         // The room now belongs to the new host, also after they reconnect.
-        s.creatorId = message.id
-        this.setHost(message.id)
+        s.creatorId = String(message.id)
+        this.setHost(String(message.id))
         this.touch()
         return
       case 'choose':
-        if (isDrawer && s.phase === 'choosing' && s.choices[message.index]) this.startDrawing(message.index, now)
+        // A whole number only: "length" is a property of the list too.
+        if (isDrawer && s.phase === 'choosing' && Number.isInteger(message.index) && s.choices[message.index]) this.startDrawing(message.index, now)
         return
       case 'draw':
         if (isDrawer && s.phase === 'drawing' && message.turn === s.turn) this.draw(seatId, message.n, message.ops)
@@ -392,6 +407,11 @@ export class Room {
     // Typed for the previous word, arrived late: showing it now would only confuse people.
     if (message.turn !== s.turn && s.phase === 'drawing') return
     if (canGuess && this.guess(seat, text, now)) return
+    // Whoever is choosing already knows what the word may be.
+    if (s.phase === 'choosing' && seat.id === s.drawerId) {
+      this.keepQuiet(seat, text)
+      return
+    }
     const inside = s.phase === 'drawing' && !canGuess
     this.addLine({ kind: 'text', from: seat.id, name: seat.name, text, inside }, inside ? 'inside' : 'all')
   }
@@ -403,15 +423,17 @@ export class Room {
     const parts = this.wordParts()
     if (parts.length > 1) {
       const before = seat.found.length
-      const results = parts.map((part) => matchGuess(guess.replaceAll('+', ' '), part))
+      const results = parts.map((part) => matchGuess(guess, part))
       // Both words in one message are at most the other word plus "and" too long.
-      const isBoth = guess.split(/[ +]+/).filter((x) => x !== 'and').join('') === parts.join(' ').replaceAll(' ', '')
+      const isBoth = withoutSymbols(guess).split(' ').filter((x) => x !== 'and').join('') === withoutSymbols(parts.join(' ')).replaceAll(' ', '')
       results.forEach((result, i) => {
         if (!seat.found.includes(i) && (result === 'right' || isBoth)) seat.found.push(i)
       })
       if (seat.found.length < parts.length) {
         if (seat.found.length > before) {
           this.tell(seat, 'close', `"${text}" is one of the two words!`)
+          // Their blanks now show it.
+          this.touch()
           return true
         }
         if (results.includes('leak') || results.includes('right')) return this.keepQuiet(seat, text)
@@ -509,6 +531,13 @@ export class Room {
     }
     this.lastTick = now
 
+    // The browsers show who can be voted out, so they hear when a vote is over.
+    for (const [id, votes] of Object.entries(s.votes)) {
+      if (votes.some((v) => now - v.at < VOTE_MS)) continue
+      delete s.votes[id]
+      this.touch()
+    }
+
     // Everyone else left for good, so there is nobody to wait for.
     if (s.seats.length < 2 && s.phase !== 'lobby' && s.phase !== 'podium') {
       this.say('info', 'Everyone else left')
@@ -594,7 +623,8 @@ export class Room {
 
   private pickWords(): string[] {
     const s = this.state
-    const custom = parseCustomWords(s.settings.customWords)
+    // Combination mode joins two words with a plus, so there no word may have its own.
+    const custom = parseCustomWords(s.settings.customWords).filter((w) => s.settings.mode !== 'combination' || !w.includes('+'))
     const only = s.settings.customOnly && custom.length >= MIN_CUSTOM_ONLY_WORDS
     const all = only ? custom : [...new Set([...custom, ...this.effects.words(s.settings.language)])]
     const perChoice = s.settings.mode === 'combination' ? 2 : 1
@@ -664,7 +694,7 @@ export class Room {
     s.turnEnd = why
     if (why === 'idle') this.say('info', `${drawer?.name ?? ''} drew nothing, so the turn was skipped`)
     if (why === 'skipped') this.say('info', 'The host skipped this turn')
-    this.say('word', `The word was '${s.word.replace('+', ' + ')}'`)
+    this.say('word', `The word was '${wordText(s.word, s.settings.mode)}'`)
     this.enter('reveal', REVEAL_MS, now)
   }
 
@@ -680,6 +710,7 @@ export class Room {
         players: ranked.map(({ name, score }) => ({ name, score })),
       })
       this.enter('podium', PODIUM_MS, now)
+      s.results = ranked.map(({ id, name, avatar, score }) => ({ id, name, avatar, score }))
     } else this.backToLobby(now)
   }
 
@@ -687,6 +718,7 @@ export class Room {
     const s = this.state
     this.clearTurn()
     s.phase = 'lobby'
+    s.results = null
     s.round = 0
     s.phaseMs = 0
     for (const seat of s.seats) seat.score = 0
@@ -721,7 +753,10 @@ export class Room {
   private viewFor(seat: Seat, now: number): View {
     const s = this.state
     const knows = s.word !== '' && this.knowsWord(seat)
-    const hint = charactersOf(s.word).map((c, i) => (!isLetter(c) || s.revealed.includes(i) ? c : '_'))
+    // Combination mode: the word this player already has is shown in its blanks.
+    const plus = s.settings.mode === 'combination' ? charactersOf(s.word).indexOf('+') : -1
+    const isFound = (i: number): boolean => plus > 0 && seat.found.includes(i < plus ? 0 : 1)
+    const hint = charactersOf(s.word).map((c, i) => (!isLetter(c) || s.revealed.includes(i) || isFound(i) ? c : '_'))
     return {
       code: s.code, isPublic: s.isPublic, phase: s.phase, me: seat.id, hostId: s.hostId,
       settings: seat.id === s.hostId || !s.settings.customWords ? s.settings : { ...s.settings, customWords: '' },
@@ -740,6 +775,7 @@ export class Room {
         id: x.id, name: x.name, avatar: x.avatar, score: x.score, gained: x.gained,
         guessed: x.guessed, online: this.players.has(x.id),
       })),
+      results: s.phase === 'podium' ? s.results ?? null : null,
     }
   }
 
