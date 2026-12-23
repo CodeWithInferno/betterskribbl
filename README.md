@@ -58,7 +58,9 @@ browser  <— WebSocket —>  Node server (rooms in memory)  — every 3 s —> 
 
 **On Vercel** everything works from this repo with only `DATABASE_URL` set (Supabase: Connect > Transaction pooler). Vercel spreads players over several servers, so a browser knocks again until it reaches the one that has its room, and after a few seconds the server that answers takes the room over. Connections are renewed every few minutes. For real traffic one always-on server is faster and cheaper: keep the website on Vercel, set `VITE_GAME_SERVER=https://your-game-server` there and `ALLOWED_ORIGINS=https://your-website` on the game server.
 
-Words can be added or switched off in the `words` table. Player reports arrive in `reports`.
+`deploy/start.sh` does exactly that on one Google Cloud machine: it builds this repo, runs it behind Caddy with a certificate, and hands rooms over on every update.
+
+Words can be added or switched off in the `words` table. Hard ones for "Hard only" are in `server/words/hard.ts`. Player reports arrive in `reports`.
 
 ## Contributing
 
