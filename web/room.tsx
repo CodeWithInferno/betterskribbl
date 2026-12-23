@@ -7,7 +7,7 @@ import { Dialog, PlayerDialog, SettingsDialog } from './dialog.tsx'
 import { Gallery } from './gallery.tsx'
 import { findGame } from './home.tsx'
 import { Boil } from './boil.tsx'
-import { Icon, Logo } from './icons.tsx'
+import { Icon, Logo, Thumb } from './icons.tsx'
 import { Connection, type Ending } from './net.ts'
 import { Overlay } from './overlay.tsx'
 import { Players } from './players.tsx'
@@ -75,8 +75,8 @@ function Game({ connection, view }: { connection: Connection; view: View }): JSX
         <div class="top-buttons">
           {view.phase === 'drawing' && !isDrawer && (
             <>
-              <button disabled={view.reacted} aria-label="Like the drawing" title="Like the drawing" onClick={() => connection.send({ t: 'react', like: true })}><Icon name="up" /></button>
-              <button disabled={view.reacted} aria-label="Dislike the drawing" title="Dislike the drawing" onClick={() => connection.send({ t: 'react', like: false })}><Icon name="down" /></button>
+              <button disabled={view.reacted} aria-label="Like the drawing" title="Like the drawing" onClick={() => connection.send({ t: 'react', like: true })}><Thumb up /></button>
+              <button disabled={view.reacted} aria-label="Dislike the drawing" title="Dislike the drawing" onClick={() => connection.send({ t: 'react', like: false })}><Thumb up={false} /></button>
             </>
           )}
           <button aria-label="Settings" title="Settings" onClick={() => setDialog('settings')}><Icon name="settings" /></button>
@@ -165,7 +165,7 @@ function Clock({ connection, view }: { connection: Connection; view: View }): JS
   return (
     <div class="clock-area">
       <div class={isLate ? 'clock late' : 'clock'}>
-        <svg viewBox="0 0 64 64" aria-hidden="true"><Boil amp={0.9}>{CLOCK}</Boil></svg>
+        <svg viewBox="0 0 64 64" aria-hidden="true"><Boil amp={0.8}>{CLOCK}</Boil></svg>
         <span>{seconds}</span>
       </div>
       {view.round > 0 && <b>Round {view.round}<span> of {view.settings.rounds}</span></b>}

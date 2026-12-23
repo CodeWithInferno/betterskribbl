@@ -16,7 +16,7 @@ import type {
 import type { MatchResult, Report } from './db.ts'
 import { isValidOp } from './ops.ts'
 import { clean, cut, isLetter, matchGuess, normalize, withoutSymbols } from './text.ts'
-import { HARD_WORDS } from './words/index.ts'
+import { everydayWords, HARD_WORDS } from './words/index.ts'
 
 const SECOND = 1000
 const CHOOSE_MS = 20 * SECOND
@@ -273,7 +273,7 @@ export class Room {
 
   /** Like "guinea pig": a word from the game itself. */
   private randomName(): string {
-    const words = this.effects.words(this.state.settings.language)
+    const words = everydayWords(this.effects.words(this.state.settings.language))
     return cut(words[randomInt(words.length)]!, 20)
   }
 
@@ -629,8 +629,10 @@ export class Room {
     const custom = parseCustomWords(s.settings.customWords).filter((w) => s.settings.mode !== 'combination' || !w.includes('+'))
     const only = s.settings.customOnly && custom.length >= MIN_CUSTOM_ONLY_WORDS
     const listed = this.effects.words(s.settings.language)
-    const hard = s.settings.hardOnly && s.settings.language === 'en' ? listed.filter((w) => HARD_WORDS.has(w)) : []
-    const all = only ? custom : [...new Set([...custom, ...(hard.length > 0 ? hard : listed)])]
+    const isEnglish = s.settings.language === 'en'
+    const hard = s.settings.hardOnly && isEnglish ? listed.filter((w) => HARD_WORDS.has(w)) : []
+    const level = hard.length > 0 ? hard : isEnglish ? everydayWords(listed) : listed
+    const all = only ? custom : [...new Set([...custom, ...level])]
     const perChoice = s.settings.mode === 'combination' ? 2 : 1
     const needed = s.settings.wordCount * perChoice
     let pool = all.filter((w) => !s.usedWords.includes(w))

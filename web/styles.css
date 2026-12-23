@@ -49,32 +49,19 @@ input::placeholder, textarea::placeholder { color: #75798a; }
 textarea { resize: vertical; }
 input[type='checkbox'] { width: 24px; height: 24px; accent-color: var(--second); }
 :focus-visible { outline: 3px solid #58b4ff; outline-offset: 1px; }
+.thumb { width: 34px; height: 34px; flex: none; }
 .icon { width: 24px; height: 24px; flex: none; }
 .avatar { display: block; width: 100%; overflow: visible; }
 .logo { display: block; width: 100%; overflow: visible; }
 
-/* ---------- nothing stands still ----------
+/* ---------- drawings fidget ----------
  * `boil.tsx` puts `beat` on the page and takes it off again, five times a second. */
 /* Opacity, not visibility: children do not inherit it, so a beat restyles the groups and not every line in them. */
 .beat-b, .beat .beat-a { opacity: 0; }
 .beat .beat-b { opacity: 1; }
-.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.wiggle { position: relative; }
-.wiggle-word { display: inline-block; max-width: 100%; }
-.wiggle-whole { display: inline-block; max-width: 100%; overflow-wrap: anywhere; }
-.beat .wiggle-whole { transform: translate(0.03em, -0.03em) rotate(0.4deg); }
 /* A light edge, so black eyes and mouths can be seen on dark skin. */
 .glow { opacity: 0.6; }
 .glow path { stroke: #fff; stroke-width: 9.5px; stroke-linecap: round; stroke-linejoin: round; }
-.wiggle i { display: inline-block; font-style: normal; }
-.wiggle .w0 { transform: translate(0, -0.02em) rotate(-1.5deg); }
-.wiggle .w1 { transform: translate(0.01em, 0.025em) rotate(1.5deg); }
-.wiggle .w2 { transform: translate(-0.01em, 0) rotate(-1deg); }
-.beat .wiggle .w0 { transform: translate(0.015em, 0.025em) rotate(2deg); }
-.beat .wiggle .w1 { transform: translate(-0.015em, -0.025em) rotate(-2deg); }
-.beat .wiggle .w2 { transform: translate(0.015em, -0.02em) rotate(1.5deg); }
-.beat button.big { border-radius: 6px 15px 5px 14px / 14px 5px 16px 6px; }
-.beat .arrows button { translate: 1px -1px; rotate: 3deg; }
 /* A part that was just picked jumps into place. */
 .avatar-editor .part { transform-box: fill-box; transform-origin: 50% 50%; animation: pop 0.16s ease-out; }
 @keyframes pop { 30% { transform: translateY(-5px) scale(1.12); } }
@@ -91,7 +78,8 @@ input[type='checkbox'] { width: 24px; height: 24px; accent-color: var(--second);
 .avatar-editor { position: relative; display: flex; justify-content: center; align-items: center; gap: 10px; padding: 8px; background: rgb(8 28 96 / 0.55); border-radius: 6px; }
 .avatar-editor .avatar { width: 132px; }
 .arrows { display: grid; }
-.arrows button { width: 60px; min-height: 42px; padding: 0; border: 0; background: none; color: #fff; font: 900 38px/0.6 var(--display); text-shadow: 2px 0 #111, -2px 0 #111, 0 2px #111, 0 -2px #111, 2px 2px #111, -2px -2px #111; }
+.arrows button { width: 60px; min-height: 42px; padding: 0; border: 0; background: none; }
+.arrow { height: 32px; }
 .dice { position: absolute; right: 6px; top: 6px; padding: 0; width: 44px; border: 0; background: none; color: #fff; }
 .dice .icon { width: 30px; height: 30px; }
 .problem { color: #ffd0cc; font-weight: 800; text-align: center; }
@@ -221,7 +209,7 @@ input[type='checkbox'] { width: 24px; height: 24px; accent-color: var(--second);
 .overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 12px; padding: 14px; overflow-y: auto; text-align: center; color: #fff; background: var(--board); animation: down 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.1); }
 @keyframes down { from { transform: translateY(-100%); } }
 .phase-reveal .overlay { background: rgb(53 57 75 / 0.9); }
-.overlay h2 { font-size: clamp(20px, 5cqw, 36px); }
+.overlay h2 { max-width: 100%; overflow-wrap: anywhere; font-size: clamp(20px, 5cqw, 36px); }
 .overlay > .avatar { width: min(110px, 24cqw); }
 .overlay button { color: var(--ink); }
 .choices { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }

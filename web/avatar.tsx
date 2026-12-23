@@ -298,7 +298,7 @@ const BODIES = new Map<string, JSX.Element>()
 const DARK = new Set([12, 19, 24, 26, 29, 30, 32, 38])
 
 /** How far a point of a face moves, on a drawing 100 wide. */
-const AMP = 1.1
+const AMP = 1
 
 export function AvatarFace({ avatar }: { avatar: Avatar }): JSX.Element {
   const id = `skin${useId()}`
@@ -318,9 +318,9 @@ export function AvatarFace({ avatar }: { avatar: Avatar }): JSX.Element {
       )}
       {back && <g key={`back${avatar[3]}`} class="part"><Boil amp={AMP}>{back}</Boil></g>}
       <Boil amp={AMP}>{BODIES.get(paint) ?? body(paint)}</Boil>
-      {DARK.has(avatar[0]) && <g class="glow"><Boil amp={0.8}>{eyes}</Boil><Boil amp={AMP}>{mouth}</Boil></g>}
-      <g key={`eyes${avatar[1]}`} class="part"><Boil amp={0.8}>{eyes}</Boil></g>
-      <g key={`mouth${avatar[2]}`} class="part"><Boil amp={AMP}>{mouth}</Boil></g>
+      {DARK.has(avatar[0]) && <g class="glow"><Boil amp={0.6}>{eyes}</Boil><Boil amp={0.75}>{mouth}</Boil></g>}
+      <g key={`eyes${avatar[1]}`} class="part"><Boil amp={0.6}>{eyes}</Boil></g>
+      <g key={`mouth${avatar[2]}`} class="part"><Boil amp={0.75}>{mouth}</Boil></g>
       {front && <g key={`hat${avatar[3]}`} class="part"><Boil amp={AMP}>{front}</Boil></g>}
     </svg>
   )
