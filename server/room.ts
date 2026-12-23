@@ -16,6 +16,7 @@ import type {
 import type { MatchResult, Report } from './db.ts'
 import { isValidOp } from './ops.ts'
 import { clean, cut, isLetter, matchGuess, normalize, withoutSymbols } from './text.ts'
+import { HARD_WORDS } from './words/index.ts'
 
 const SECOND = 1000
 const CHOOSE_MS = 20 * SECOND
@@ -370,6 +371,7 @@ export class Room {
     if (typeof patch.language === 'string' && Object.hasOwn(LANGUAGES, patch.language)) settings.language = patch.language
     if (typeof patch.mode === 'string' && Object.hasOwn(MODES, patch.mode)) settings.mode = patch.mode
     if (typeof patch.customOnly === 'boolean') settings.customOnly = patch.customOnly
+    if (typeof patch.hardOnly === 'boolean') settings.hardOnly = patch.hardOnly
     if (typeof patch.customWords === 'string') {
       settings.customWords = patch.customWords.slice(0, MAX_CUSTOM_WORDS_LENGTH)
         .replace(/[\u0000-\u0009\u000b-\u001f]/g, ' ').toWellFormed()
@@ -626,7 +628,9 @@ export class Room {
     // Combination mode joins two words with a plus, so there no word may have its own.
     const custom = parseCustomWords(s.settings.customWords).filter((w) => s.settings.mode !== 'combination' || !w.includes('+'))
     const only = s.settings.customOnly && custom.length >= MIN_CUSTOM_ONLY_WORDS
-    const all = only ? custom : [...new Set([...custom, ...this.effects.words(s.settings.language)])]
+    const listed = this.effects.words(s.settings.language)
+    const hard = s.settings.hardOnly && s.settings.language === 'en' ? listed.filter((w) => HARD_WORDS.has(w)) : []
+    const all = only ? custom : [...new Set([...custom, ...(hard.length > 0 ? hard : listed)])]
     const perChoice = s.settings.mode === 'combination' ? 2 : 1
     const needed = s.settings.wordCount * perChoice
     let pool = all.filter((w) => !s.usedWords.includes(w))

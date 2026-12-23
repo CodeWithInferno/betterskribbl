@@ -25,14 +25,15 @@ const IS_VERCEL = Boolean(process.env.VERCEL)
 const LONGEST_CONNECTION_MS = IS_VERCEL ? 285_000 : Infinity
 const registry = new Registry(database, IS_VERCEL)
 
-const newRooms = new RateLimit(20, 60_000)
+// Generous: a whole school or mobile network can share one address.
+const newRooms = new RateLimit(100, 60_000)
 // On Vercel one entrance can take many knocks, see `retry` in the protocol.
-const joins = new RateLimit(process.env.VERCEL ? 1200 : 120, 60_000)
+const joins = new RateLimit(1200, 60_000)
 const KNOCKS_BEFORE_TAKING_OVER = 15
 /** How long a browser may take to show it is still there before its seat is given to another tab. */
 const SIGN_OF_LIFE_MS = 2000
 const openSockets = new Map<string, number>()
-const MAX_SOCKETS_PER_IP = 80
+const MAX_SOCKETS_PER_IP = 500
 
 function ipOf(request: IncomingMessage): string {
   const direct = request.socket.remoteAddress ?? 'unknown'

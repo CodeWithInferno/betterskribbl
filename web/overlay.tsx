@@ -94,6 +94,15 @@ function Lobby({ connection, view }: Props): JSX.Element {
             </select>
           </label>
         ))}
+        {settings.language === 'en' && (
+          <label>
+            Word level
+            <select value={settings.hardOnly ? 'hard' : 'all'} onChange={(e) => change({ hardOnly: e.currentTarget.value === 'hard' })}>
+              <option value="all">Easy to hard</option>
+              <option value="hard">Hard only</option>
+            </select>
+          </label>
+        )}
         <label class="wide">
           Mode
           <select value={settings.mode} onChange={(e) => change({ mode: e.currentTarget.value as Settings['mode'] })}>

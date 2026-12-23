@@ -49,6 +49,8 @@ export type Settings = {
   hints: number
   customWords: string
   customOnly: boolean
+  /** Only the hard words; there is a list of those for English. */
+  hardOnly: boolean
 }
 
 export const SETTING_CHOICES = {
@@ -66,7 +68,7 @@ export const DRAWER_IDLE_MS = 25_000
 
 export const DEFAULT_SETTINGS: Settings = {
   language: 'en', mode: 'normal', maxPlayers: 8, drawSeconds: 80, rounds: 3,
-  wordCount: 3, hints: 2, customWords: '', customOnly: false,
+  wordCount: 3, hints: 2, customWords: '', customOnly: false, hardOnly: false,
 }
 
 export function parseCustomWords(text: string): string[] {
