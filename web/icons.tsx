@@ -85,6 +85,25 @@ const LETTERS: Record<string, [path: string, width: number]> = {
 const LOGO = [...'betterskribbl']
 const LOGO_COLORS = ['#fff', '#fff', '#fff', '#fff', '#fff', '#fff', '#ff3b3b', '#ff8b1f', '#ffe11f', '#58e02f', '#1fe5ff', '#5c7cff', '#c04bff']
 
+/** Points down, 26 wide and 100 long: a chewed eraser, a metal band, three sides of paint, bare wood and a blunt tip. */
+const LOGO_PENCIL = (
+  <g>
+    <path d="M-9 14L-13 68 1 99 14 68 11 14c0-19-20-19-20 0z" fill="#000" opacity=".25" stroke="#000" stroke-width="9" stroke-linejoin="round" transform="translate(5 2)" />
+    <path d="M-11 15c-2-20 24-20 22 0z" fill="#ff8fc7" {...ink} stroke-width="5.500" />
+    <path d="M-6 7c1-3 3-4 6-4" fill="none" stroke="#ffd3ea" stroke-width="3" stroke-linecap="round" />
+    <path d="M-12 25h24l1 42c-3 4-6 4-8 0-3 5-7 5-10 0-2 4-5 4-8 0z" fill="#ff8b1f" />
+    <path d="M-12 25h8l0 41c-3 4-6 5-9 1z" fill="#ffb04d" />
+    <path d="M5 25h7l1 42c-3 4-6 4-8 0z" fill="#dd6410" />
+    <path d="M-13 67c3 4 6 4 8 0 3 5 7 5 10 0 2 4 5 4 8 0L5 87c-3 2-7 2-10 0z" fill="#ffdcab" />
+    <path d="M-5 87c3 2 7 2 10 0L0 98z" fill="#111" {...ink} />
+    <path d="M-4 28v37M5 28v37" fill="none" {...ink} stroke-width="2.500" />
+    <path d="M-13 67c3 4 6 4 8 0 3 5 7 5 10 0 2 4 5 4 8 0" fill="none" {...ink} stroke-width="3" />
+    <path d="M-12 25L-13 67 0 98 13 67 12 25" fill="none" {...ink} stroke-width="5.500" />
+    <path d="M-13 14c8 2 18 2 26 0v11c-8 2-18 2-26 0z" fill="#c9ceda" {...ink} stroke-width="5" />
+    <path d="M-6 18v5M0 18.500v5M6 18v5" fill="none" stroke="#7d8496" stroke-width="2.500" stroke-linecap="round" />
+  </g>
+)
+
 function drawLogo(): { width: number; drawing: JSX.Element } {
   let x = 6
   const letters = LOGO.map((letter, i) => {
@@ -99,15 +118,10 @@ function drawLogo(): { width: number; drawing: JSX.Element } {
       <g {...line} stroke="#000" stroke-width="18" opacity=".25" transform="translate(4 4)">{letters.map((l, i) => <path key={i} d={l.d} transform={l.at} />)}</g>
       <g {...line} stroke="#111" stroke-width="18">{letters.map((l, i) => <path key={i} d={l.d} transform={l.at} />)}</g>
       <g {...line} stroke-width="9">{letters.map((l, i) => <path key={i} d={l.d} transform={l.at} stroke={l.color} />)}</g>
-      <g transform={`translate(${x} 8) scale(1.1 1.6)`}>
-        <path d="M3 44l5-13L32 5c4-2 9 3 8 7L17 38z" fill="#ff8b1f" {...ink} />
-        <path d="M32 5c4-2 9 3 8 7l-4 4-8-6z" fill="#ff9fd0" {...ink} />
-        <path d="M3 44l5-13 9 7z" fill="#ffd9a3" {...ink} />
-        <path d="M3 44l2-6 4 4z" fill="#111" />
-      </g>
+      <g transform={`translate(${x + 48} -3) rotate(24)`}>{LOGO_PENCIL}</g>
     </g>
   )
-  return { width: x + 54, drawing }
+  return { width: x + 72, drawing }
 }
 const LOGO_DRAWING = drawLogo()
 
