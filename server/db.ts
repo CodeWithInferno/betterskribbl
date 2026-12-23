@@ -4,8 +4,9 @@ import pg from 'pg'
 import type { Action, Language, ReportReason } from '../shared/protocol.ts'
 import type { RoomState } from './room.ts'
 
-/** This running server. A room row names the server that owns it. */
-export const SERVER_ID = randomUUID()
+/** This running server. A room row names the server that owns it. Give it a fixed uuid where only one
+ * runs at a time: after a crash it then takes its own rooms back at once, without waiting for the lease. */
+export const SERVER_ID = process.env.SERVER_ID ?? randomUUID()
 const LEASE = `interval '10 seconds'`
 
 export type MatchResult = {
@@ -86,9 +87,9 @@ export class Database {
     return states.filter((s) => !ok.has(s.code)).map((s) => s.code)
   }
 
-  /** Returns the codes of the rooms this server still owns. */
-  async renewLeases(): Promise<Set<string>> {
-    const kept = await this.pool.query(`update rooms set lease_until = now() + ${LEASE} where owner = $1 returning code`, [SERVER_ID])
+  /** Returns which of these rooms this server still owns. */
+  async renewLeases(codes: string[]): Promise<Set<string>> {
+    const kept = await this.pool.query(`update rooms set lease_until = now() + ${LEASE} where owner = $1 and code = any($2) returning code`, [SERVER_ID, codes])
     return new Set(kept.rows.map((r) => r.code as string))
   }
 

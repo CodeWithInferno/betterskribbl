@@ -141,7 +141,7 @@ export class Registry {
     const work = this.saving.then(async () => {
       const mine = [...this.rooms.keys()].filter((code) => !this.unsaved.has(code))
       if (!this.db || this.rooms.size === 0) return
-      const kept = await this.db.renewLeases()
+      const kept = await this.db.renewLeases([...this.rooms.keys()])
       for (const code of mine) if (!kept.has(code)) this.letGo(code)
     })
     this.saving = work.catch(() => {})

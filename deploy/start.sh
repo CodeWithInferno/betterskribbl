@@ -9,6 +9,7 @@ field() { sed -E "s/.*\"$1\": *\"([^\"]+)\".*/\1/"; }
 HOSTS=$(meta instance/attributes/game-host)
 ORIGINS=$(meta instance/attributes/game-origins)
 VERSION=$(meta instance/attributes/game-version)
+ID=$(meta instance/id | md5sum | sed -E 's/^(.{8})(.{4})(.{4})(.{4})(.{12}).*/\1-\2-\3-\4-\5/')
 DIR=/var/lib/game; mkdir -p "$DIR/src" "$DIR/caddy"; cd "$DIR"
 
 TOKEN=$(meta instance/service-accounts/default/token | tr -d '\n' | field access_token)
@@ -30,7 +31,7 @@ iptables -C INPUT -p udp --dport 443 -j ACCEPT 2>/dev/null || iptables -A INPUT 
 # Stopping hands every room over through the database; the new server picks them up.
 docker stop -t 15 game >/dev/null 2>&1 || true
 docker rm game >/dev/null 2>&1 || true
-docker run -d --name game --network host --restart always --env-file env -e ALLOWED_ORIGINS="$ORIGINS" \
+docker run -d --name game --network host --restart always --env-file env -e ALLOWED_ORIGINS="$ORIGINS" -e SERVER_ID="$ID" \
   --ulimit nofile=100000:100000 --log-opt max-size=20m --log-opt max-file=5 "game:$VERSION"
 
 printf '%s {\n  reverse_proxy localhost:8080 {\n    stream_close_delay 5m\n  }\n}\n' "$HOSTS" > caddy/Caddyfile
