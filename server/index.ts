@@ -1,5 +1,5 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { waitUntil } from '@vercel/functions'
 import sirv from 'sirv'
@@ -61,12 +61,14 @@ function isOurs(request: IncomingMessage): boolean {
 const dist = fileURLToPath(new URL('../dist', import.meta.url))
 const files = existsSync(dist)
   ? sirv(dist, {
-      single: true,
       setHeaders: (response, path) => {
         response.setHeader('Cache-Control', path.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache')
       },
     })
   : null
+/** Every room is the same page. */
+const ROOM_PATH = /^\/r\/[^/]+\/?$/
+const notFoundPage = existsSync(`${dist}/404.html`) ? readFileSync(`${dist}/404.html`) : 'Not found'
 
 function reply(response: ServerResponse, status: number, body: unknown): void {
   response.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
@@ -128,8 +130,11 @@ const server = createServer((request, response) => {
       console.error('api failed:', error)
       if (!response.headersSent) reply(response, 500, { error: 'server error' })
     })
-  } else if (files) files(request, response)
-  else reply(response, 404, { error: 'run npm run build first' })
+  } else if (files) {
+    if (ROOM_PATH.test(path)) request.url = '/room.html'
+    // An address that is no page says so, instead of showing the first page under a wrong name.
+    files(request, response, () => void response.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' }).end(notFoundPage))
+  } else reply(response, 404, { error: 'run npm run build first' })
 })
 
 // ---------------------------------------------------------------- game connections

@@ -106,6 +106,7 @@ export function Home(): JSX.Element {
   return (
     <main class="home">
       <Logo />
+      <h1 class="tagline">A free skribbl-style drawing and guessing game</h1>
       <Lineup />
       <form class="card" onSubmit={(e) => { e.preventDefault(); void run('play', findGame) }}>
         <ProfileEditor />

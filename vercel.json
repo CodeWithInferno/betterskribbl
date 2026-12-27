@@ -3,6 +3,8 @@
   "framework": "vite",
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
+  "cleanUrls": true,
+  "trailingSlash": false,
   "rewrites": [
     {
       "source": "/ws",
@@ -14,7 +16,7 @@
     },
     {
       "source": "/r/:code",
-      "destination": "/index.html"
+      "destination": "/room"
     }
   ],
   "headers": [

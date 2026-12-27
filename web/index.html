@@ -3,15 +3,38 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
-    <title>BetterSkribbl: draw, guess, win</title>
-    <meta name="description" content="Free online drawing and guessing game. Make a private room, share the link, play with friends." />
-    <meta name="theme-color" content="#2456a3" />
-    <meta property="og:title" content="BetterSkribbl: draw, guess, win" />
-    <meta property="og:description" content="You're invited to draw and guess. Tap to join the room." />
-    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <title>BetterSkribbl: Free Skribbl-Style Drawing &amp; Guessing Game</title>
+    <meta name="description" content="Free online drawing and guessing game in the style of skribbl. Private rooms, custom words, no ads, and your seat and score survive a lost connection." />
   </head>
   <body>
     <div id="app"></div>
+    <!-- Written here and not drawn by the app, so it can be read before any script runs. `seo.ts` copies it into a room, put away. -->
+    <!--more-->
+    <div id="more" class="more" data-updated="2026-12-27">
+      <section>
+        <h2>Why play here</h2>
+        <ul>
+          <li><b>Your seat is kept.</b> Refresh, switch apps or lose signal: you come back to the same room with your score.</li>
+          <li><b>Made for phones too.</b> The drawing, the blanks and the guess box stay above the keyboard.</li>
+          <li><b>Private rooms your way.</b> Up to {{maxPlayers}} players, your own words, three game modes and words in {{languages}} languages.</li>
+          <li><b>Fair public games.</b> A drawer who draws nothing is skipped, guessing scripts are slowed down, and the room can vote to kick.</li>
+          <li><b>Undo, redo and a gallery</b> that saves every drawing of the game.</li>
+          <li><b>No ads, no account.</b> Free and open source.</li>
+        </ul>
+      </section>
+      <section>
+        <h2>Questions</h2>
+        <h3>Is BetterSkribbl free?</h3>
+        <p>Yes. There are no ads, no accounts and nothing to buy.</p>
+        <h3>Is this skribbl.io?</h3>
+        <p>No. BetterSkribbl is an independent drawing and guessing game in the same style. It is not affiliated with skribbl.io.</p>
+        <h3>What if I lose my connection?</h3>
+        <p>Open the room's link again and you are back in your seat, with your score. A private room keeps it for 30 minutes, a public one for 2.</p>
+        <h3>How many people can play?</h3>
+        <p>From 2 to {{maxPlayers}} in one room. A private room starts with 8 seats and its host can change that.</p>
+      </section>
+    </div>
+    <!--/more-->
     <script type="module" src="/main.tsx"></script>
   </body>
 </html>

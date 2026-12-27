@@ -47,7 +47,8 @@ browser  <— WebSocket —>  Node server (rooms in memory)  — every 3 s —> 
 | --- | --- |
 | `shared/protocol.ts` | Every message between browser and server |
 | `server/` | Rooms, rules, connections, database |
-| `web/` | The page. `raster.ts` paints, `net.ts` stays connected |
+| `web/` | The pages. `raster.ts` paints, `net.ts` stays connected |
+| `seo.ts` | What search engines and link previews read |
 | `migrations/` | The database |
 
 ## Put it online
@@ -59,6 +60,12 @@ browser  <— WebSocket —>  Node server (rooms in memory)  — every 3 s —> 
 **On Vercel** everything works from this repo with only `DATABASE_URL` set (Supabase: Connect > Transaction pooler). Vercel spreads players over several servers, so a browser knocks again until it reaches the one that has its room, and after a few seconds the server that answers takes the room over. Connections are renewed every few minutes. For real traffic one always-on server is faster and cheaper: keep the website on Vercel, set `VITE_GAME_SERVER=https://your-game-server` there and `ALLOWED_ORIGINS=https://your-website` on the game server.
 
 `deploy/start.sh` does exactly that on one Google Cloud machine: it builds this repo, runs it behind Caddy with a certificate, and hands rooms over on every update.
+
+## Pages and search engines
+
+Every `web/*.html` is a page of the website. The game is `index.html`, a room is `room.html`, and any other file is a page to read: give it a title, a description and its text. While building, `seo.ts` adds the menu, the preview for shared links and the facts search engines read, and writes `sitemap.xml`, `robots.txt` and `llms.txt`. The build stops when a title is too long or a link leads nowhere. Rooms stay out of search results.
+
+Hosting your own? Set `SITE_URL=https://your-website` where the website is built, so search engines keep your address and not ours. `GOOGLE_SITE_VERIFICATION` and `BING_SITE_VERIFICATION` add the proof of ownership that Google Search Console and Bing Webmaster Tools ask for.
 
 Words can be added or switched off in the `words` table. Normal English games use `server/words/english.ts`: things most people can picture. Ideas, feelings and sayings are in `server/words/hard.ts` and only come up at the "Hard" level. Player reports arrive in `reports`.
 

@@ -69,6 +69,7 @@ input[type='checkbox'] { width: 24px; height: 24px; accent-color: var(--second);
 /* ---------- home ---------- */
 .home, .notice { min-height: 100%; display: flex; flex-direction: column; align-items: center; gap: 16px; padding: max(24px, env(safe-area-inset-top)) 16px calc(28px + env(safe-area-inset-bottom)); }
 .home > .logo { max-width: min(620px, 94vw); }
+.tagline { margin-top: -6px; color: #fff; font-size: clamp(16px, 2.4vw, 21px); text-align: center; text-shadow: 0 2px 0 rgb(0 0 0 / 0.35); }
 .lineup { display: flex; gap: 6px; width: min(400px, 86vw); }
 .lineup .avatar { min-width: 0; flex: 1; }
 .card, .join-code, .about section { width: min(420px, 100%); padding: 16px; background: var(--panel); border-radius: 6px; }
@@ -94,6 +95,16 @@ input[type='checkbox'] { width: 24px; height: 24px; accent-color: var(--second);
 .about p, .about li { margin-top: 8px; font-size: 15px; }
 .about a { color: #9fd6ff; }
 .about .fine { font-size: 13px; opacity: 0.85; }
+/* Under the first page, from index.html. It is as wide as `.about` and looks like it. */
+.more { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 16px; align-items: start; width: min(1080px, calc(100% - 32px)); margin: -12px auto 0; padding-bottom: calc(28px + env(safe-area-inset-bottom)); color: #fff; }
+.more[hidden] { display: none; }
+.more section { padding: 16px; background: var(--panel); border-radius: 6px; }
+.more h2 { margin-bottom: 10px; text-align: center; }
+.more h3 { margin-top: 14px; font-size: 16px; }
+.more p, .more li { margin-top: 8px; font-size: 15px; }
+.more h3 + p { margin-top: 2px; }
+.more ul { list-style: disc; padding-left: 20px; }
+.more a { color: #9fd6ff; }
 .news { max-height: 340px; overflow-y: auto; padding: 0 6px 26px 0; mask-image: linear-gradient(#000 calc(100% - 34px), transparent); }
 .news article + article { margin-top: 18px; padding-top: 14px; border-top: 2px dashed rgb(255 255 255 / 0.35); }
 .news header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 10px; }

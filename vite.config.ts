@@ -1,7 +1,9 @@
 import { defineConfig } from 'vite'
+import { seo } from './seo.ts'
 
 export default defineConfig({
   root: 'web',
+  plugins: [seo()],
   build: { outDir: '../dist', emptyOutDir: true, target: 'es2020' },
   esbuild: { jsx: 'automatic', jsxImportSource: 'preact' },
   server: {
