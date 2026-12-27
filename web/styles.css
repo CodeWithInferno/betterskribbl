@@ -69,7 +69,8 @@ input[type='checkbox'] { width: 24px; height: 24px; accent-color: var(--second);
 /* ---------- home ---------- */
 .home, .notice { min-height: 100%; display: flex; flex-direction: column; align-items: center; gap: 16px; padding: max(24px, env(safe-area-inset-top)) 16px calc(28px + env(safe-area-inset-bottom)); }
 .home > .logo { max-width: min(620px, 94vw); }
-.tagline { margin-top: -6px; color: #fff; font-size: clamp(16px, 2.4vw, 21px); text-align: center; text-shadow: 0 2px 0 rgb(0 0 0 / 0.35); }
+/* The page's headline is the <h1> in index.html, further down: this line is only drawn once the script runs. */
+.tagline { margin-top: -6px; color: #fff; font: 700 clamp(16px, 2.4vw, 21px)/1.15 var(--display); text-align: center; text-wrap: balance; text-shadow: 0 2px 0 rgb(0 0 0 / 0.35); }
 .lineup { display: flex; gap: 6px; width: min(400px, 86vw); }
 .lineup .avatar { min-width: 0; flex: 1; }
 .card, .join-code, .about section { width: min(420px, 100%); padding: 16px; background: var(--panel); border-radius: 6px; }
@@ -98,6 +99,9 @@ input[type='checkbox'] { width: 24px; height: 24px; accent-color: var(--second);
 /* Under the first page, from index.html. It is as wide as `.about` and looks like it. */
 .more { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 16px; align-items: start; width: min(1080px, calc(100% - 32px)); margin: -12px auto 0; padding-bottom: calc(28px + env(safe-area-inset-bottom)); color: #fff; }
 .more[hidden] { display: none; }
+.more header { grid-column: 1 / -1; margin-top: 12px; text-align: center; text-shadow: 0 2px 0 rgb(0 0 0 / 0.35); }
+.more h1 { font-size: clamp(20px, 3.2vw, 28px); }
+.more header p { max-width: 640px; margin: 8px auto 0; font-size: 16px; }
 .more section { padding: 16px; background: var(--panel); border-radius: 6px; }
 .more h2 { margin-bottom: 10px; text-align: center; }
 .more h3 { margin-top: 14px; font-size: 16px; }
