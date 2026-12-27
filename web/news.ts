@@ -1,6 +1,15 @@
 /** The news on the first page, newest first. Write for players, a few short lines each. */
 export const NEWS: { title: string; date: string; lines: string[] }[] = [
   {
+    title: 'Guides and word lists',
+    date: '27 December 2026',
+    lines: [
+      'New guides under this box: how to play, private rooms and questions',
+      'Fourteen word lists to copy into your own room, 450 words in all',
+      'A shared link to the game now shows a picture',
+    ],
+  },
+  {
     title: 'Drawn by hand',
     date: '24 December 2026',
     lines: [
