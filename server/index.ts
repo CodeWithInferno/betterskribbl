@@ -112,7 +112,8 @@ const server = createServer((request, response) => {
   const path = (request.url ?? '/').split('?')[0]!
   response.setHeader('X-Content-Type-Options', 'nosniff')
   response.setHeader('X-Frame-Options', 'DENY')
-  response.setHeader('Referrer-Policy', 'same-origin')
+  // Another website learns that a visitor came from this one, never from which room.
+  response.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
   response.setHeader(
     'Content-Security-Policy',
     "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' ws: wss:; frame-ancestors 'none'; base-uri 'none'",

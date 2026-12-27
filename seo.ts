@@ -22,6 +22,8 @@ const PREVIEW = { file: '/og.png', width: 1200, height: 630, alt: 'BetterSkribbl
 const MENU = ['how-to-play', 'private-rooms', 'custom-words', 'skribbl-alternative', 'faq']
 const TITLE_MAX = 60
 const DESCRIPTION_LENGTH = [110, 160] as const
+/** Crawlers call a page with fewer words to read "thin". Only words that are there without a script count. */
+const WORDS_MIN = 200
 
 /** Numbers the pages may quote as `{{name}}`, taken from the rules so they are never out of date. */
 const FACTS: Record<string, string> = {
@@ -215,10 +217,14 @@ function problemsOf(pages: Page[], publicFiles: string[]): string[] {
     const [shortest, longest] = DESCRIPTION_LENGTH
     expect(page.description.length >= shortest && page.description.length <= longest, `the description has ${page.description.length} characters, it should have ${shortest} to ${longest}`)
     expect(page.updated !== '', 'needs data-updated="2026-12-27", the day its text last changed')
-    if (!page.isApp) {
-      expect(page.name !== '', 'needs data-name="…" on <main>, its name in the menus')
-      expect((page.html.match(/<h1[\s>]/g) ?? []).length === 1, 'needs exactly one <h1>')
-    }
+    if (!page.isApp) expect(page.name !== '', 'needs data-name="…" on <main>, its name in the menus')
+    // What a crawler finds that does not run scripts: the page as it is sent.
+    const sent = page.isApp ? page.html : frame(page, pages)
+    const words = text(/<body[^>]*>([\s\S]*)<\/body>/.exec(sent)?.[1] ?? '').split(' ').length
+    expect((sent.match(/<h1[\s>]/g) ?? []).length === 1, 'needs exactly one <h1> in its own text, not drawn by a script')
+    expect(/<h2[\s>]/.test(sent), 'needs at least one <h2>')
+    expect(words >= WORDS_MIN, `has ${words} words to read without a script, it should have ${WORDS_MIN} or more`)
+    expect([...sent.matchAll(/<a [^>]*href="(\/[^"#?]*)/g)].some((href) => href[1] !== page.path), 'links to no other page of the website')
     return problems
   }).concat(
     pages.filter((page) => !page.isHidden && pages.some((other) => other !== page && !other.isHidden && other.title === page.title)).map((page) => `${page.file}: another page has the same title`),
