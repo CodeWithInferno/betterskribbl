@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <title>Private Rooms: Play a Skribbl-Style Game With Friends</title>
+    <meta name="description" content="Make a private drawing and guessing room in seconds: send one link, up to 20 players, your own words, rounds and timer. Free, with no account to make." />
+  </head>
+  <body>
+    <main data-name="Private rooms" data-updated="2026-12-27">
+      <h1>Private rooms: play with friends, a class or a team</h1>
+      <p class="lead">A private room is a game that only people with your link can join. You choose who plays, how long a turn lasts and which words come up.</p>
+
+      <h2>How do I make a private room?</h2>
+      <ol>
+        <li>On <a href="/">the first page</a>, type a name, pick a look and press <b>Create Private Room</b>.</li>
+        <li>Set up the game: players, rounds, timer, words. Everything has a sensible start value, so you can skip this. The settings are fixed once the game starts.</li>
+        <li>Send the link to your friends, or read them the six-letter room code. When at least two of you are in, press Start.</li>
+      </ol>
+      <p>Nobody needs an account. Your friends open the link, type a name and are in the room. Phones, tablets and computers can play in the same room.</p>
+
+      <h2>What can the host set?</h2>
+      <div class="wide">
+        <table>
+          <thead><tr><th>Setting</th><th>Choices</th><th>Starts at</th></tr></thead>
+          <tbody>
+            <tr><td>Players</td><td>2 to {{maxPlayers}}</td><td>8</td></tr>
+            <tr><td>Time to draw</td><td>{{minDrawSeconds}} seconds to 4 minutes</td><td>80 seconds</td></tr>
+            <tr><td>Rounds</td><td>1 to {{maxRounds}}</td><td>3</td></tr>
+            <tr><td>Words to choose from</td><td>1 to {{maxWordChoices}}</td><td>3</td></tr>
+            <tr><td>Hints</td><td>0 to {{maxHints}} letters</td><td>2</td></tr>
+            <tr><td>Mode</td><td>Normal, Hidden or Combination</td><td>Normal</td></tr>
+            <tr><td>Language of the words</td><td>{{languages}} languages</td><td>Yours</td></tr>
+            <tr><td>Word level</td><td>Normal or Hard, for English</td><td>Normal</td></tr>
+            <tr><td>Your own words</td><td>Added to ours, or used alone</td><td>None</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>The modes are explained in <a href="/how-to-play">how to play</a>. For your own words there are <a href="/custom-words">lists you can copy</a>.</p>
+
+      <h2>What can the host do during the game?</h2>
+      <ul>
+        <li>Skip a turn that is going nowhere.</li>
+        <li>End the game early.</li>
+        <li>Remove a player, or ban them from the room.</li>
+        <li>Make somebody else the host.</li>
+      </ul>
+      <p>If the host is away for more than a minute, the room passes to another player, so a game never waits for someone who has gone. Your settings and your words are remembered on your device, and the next room you make starts with them.</p>
+
+      <h2>What if somebody drops out?</h2>
+      <p>Their seat waits for them. A closed tab, a phone call or a train tunnel does not cost anyone their score: they open the link again and are back in the same seat. A private room keeps a seat for 30 minutes, and keeps the whole room for 30 minutes after the last player has left. You can stop for dinner and carry on.</p>
+
+      <h2>Ideas for your room</h2>
+      <h3>Game night on a call</h3>
+      <p>Put the link in your Discord server or group chat and stay on voice. Set six or seven rounds and add words that only your group understands.</p>
+      <h3>Team meetings and remote work</h3>
+      <p>Ten minutes at the start of a meeting is enough for one round with a short timer. Product names, office habits and the names of colleagues make good words.</p>
+      <h3>Classrooms</h3>
+      <p>Use the vocabulary of the week as the word list and switch on "use only my words". The word lists come in {{languages}} languages, which helps in language lessons. Swear words in the chat are hidden for every player who has not switched that off.</p>
+
+      <section class="faq">
+        <h2>Questions about private rooms</h2>
+        <h3>Can strangers end up in my private room?</h3>
+        <p>Players who press Play are only ever put in public rooms. A private room is open to whoever has its link or its code, so share it with the people you want in. The host can remove or ban anyone else.</p>
+        <h3>How many people can play in one room?</h3>
+        <p>Up to {{maxPlayers}}. A new room has 8 seats, and the host can change that before the game starts.</p>
+        <h3>Can somebody join after the game has started?</h3>
+        <p>Yes, as long as there is a free seat. They start with zero points.</p>
+        <h3>Do I have to stay the host?</h3>
+        <p>No. Pick a player and make them host. If you simply leave, the room chooses a new host by itself.</p>
+        <h3>Does a private room cost anything?</h3>
+        <p>No. Private rooms are free, however many players are in them, and the game shows no ads.</p>
+      </section>
+    </main>
+  </body>
+</html>

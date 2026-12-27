@@ -75,7 +75,7 @@ function readPages(root: string): Page[] {
       updated: find(/data-updated="(\d{4}-\d\d-\d\d)"/),
       isApp: html.includes('id="app"'),
       isHidden: /<meta name="robots" content="[^"]*noindex/.test(html),
-      questions: [...faq.matchAll(/<h3>([\s\S]*?)<\/h3>([\s\S]*?)(?=<h3>|$)/g)].map(([, question, answer]) => ({ question: text(question!), answer: text(answer!) })),
+      questions: [...faq.matchAll(/<h3>([\s\S]*?)<\/h3>([\s\S]*?)(?=<h[23]>|$)/g)].map(([, question, answer]) => ({ question: text(question!), answer: text(answer!) })),
     }
   })
   const place = (page: Page): number => (MENU.indexOf(page.file.replace(/\.html$/, '')) + 1) || MENU.length + 1
@@ -182,7 +182,7 @@ function frame(page: Page, pages: Page[]): string {
 // ---------------------------------------------------------------- files beside the pages
 
 function sitemap(pages: Page[]): string {
-  const entries = pages.filter((page) => !page.isHidden).map((page) => `  <url><loc>${page.path === '/' ? `${SITE}/` : urlOf(page.path)}</loc>${page.updated ? `<lastmod>${page.updated}</lastmod>` : ''}</url>`)
+  const entries = pages.filter((page) => !page.isHidden).sort((a, b) => Number(b.path === '/') - Number(a.path === '/')).map((page) => `  <url><loc>${page.path === '/' ? `${SITE}/` : urlOf(page.path)}</loc>${page.updated ? `<lastmod>${page.updated}</lastmod>` : ''}</url>`)
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries.join('\n')}\n</urlset>\n`
 }
 
