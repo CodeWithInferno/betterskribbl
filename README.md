@@ -2,6 +2,8 @@
 
 A free, open source drawing and guessing game for the browser. One player draws, everyone else guesses.
 
+**Play it at [betterskribbl.com](https://www.betterskribbl.com/).** New here? See [how to play](https://www.betterskribbl.com/how-to-play), [private rooms](https://www.betterskribbl.com/private-rooms) and the [word lists to copy](https://www.betterskribbl.com/custom-words).
+
 - **Rooms that stay.** The server keeps your seat, score and drawing. Switch apps, lose signal, refresh or close the tab: open the link and you are back. An invite link only ever opens its own room.
 - **Quick guessing.** Start typing anywhere, press Enter, type again. On phones the drawing, the blanks and the guess box stay on screen above the keyboard.
 - **The same drawing for everyone.** Strokes arrive as they are drawn, and every device computes the same pixels.

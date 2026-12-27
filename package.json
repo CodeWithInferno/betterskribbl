@@ -4,6 +4,7 @@
   "description": "Open source drawing and guessing game. Rooms that never drop you.",
   "license": "MIT",
   "repository": "github:CodeWithInferno/betterskribbl",
+  "homepage": "https://www.betterskribbl.com",
   "private": true,
   "type": "module",
   "engines": {
