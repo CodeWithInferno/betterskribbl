@@ -49,6 +49,30 @@ export class Raster {
     return this.pixels[y * WIDTH + x]!
   }
 
+  /**
+   * The picture at half size as pixels of its own, each the average of four. Scaling the canvas
+   * onto another canvas is not safe when this one is painted again straight after: Safari makes
+   * that copy late, from a canvas that already holds the next picture.
+   */
+  half(): ImageData {
+    const { pixels } = this
+    const image = new ImageData(WIDTH / 2, HEIGHT / 2)
+    const out = new Uint32Array(image.data.buffer)
+    for (let y = 0, to = 0; y < HEIGHT; y += 2) {
+      for (let from = y * WIDTH, end = from + WIDTH; from < end; from += 2, to++) {
+        const a = COLORS[pixels[from]!]!
+        const b = COLORS[pixels[from + 1]!]!
+        const c = COLORS[pixels[from + WIDTH]!]!
+        const d = COLORS[pixels[from + WIDTH + 1]!]!
+        // Red and blue lie sixteen bits apart, so one sum holds both without them touching.
+        const redBlue = ((a & 0xff00ff) + (b & 0xff00ff) + (c & 0xff00ff) + (d & 0xff00ff)) >>> 2
+        const green = ((a & 0xff00) + (b & 0xff00) + (c & 0xff00) + (d & 0xff00)) >>> 2
+        out[to] = (0xff000000 | (redBlue & 0xff00ff) | (green & 0xff00)) >>> 0
+      }
+    }
+    return image
+  }
+
   reset(actions: Action[]): void {
     this.checkpoints = []
     this.repaint(actions)

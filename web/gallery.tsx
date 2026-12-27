@@ -10,17 +10,16 @@ import { Raster } from './raster.ts'
 /** One full-size canvas for all pictures: each is painted on it, then copied where it is needed. */
 let canvas: HTMLCanvasElement | null = null
 let raster: Raster | null = null
-function paint(drawing: Drawing): HTMLCanvasElement {
+function paint(drawing: Drawing): Raster {
   canvas ??= document.createElement('canvas')
   raster ??= new Raster(canvas)
   raster.reset(drawing.actions)
-  raster.showNow()
-  return canvas
+  return raster
 }
 
 async function save(drawing: Drawing): Promise<void> {
-  const picture = paint(drawing)
-  const blob = await new Promise<Blob | null>((done) => picture.toBlob(done, 'image/png'))
+  paint(drawing).showNow()
+  const blob = await new Promise<Blob | null>((done) => canvas!.toBlob(done, 'image/png'))
   if (!blob) return
   const name = `${drawing.word} by ${drawing.artist}`.replace(/[^\p{L}\p{N} +-]/gu, '').trim()
   const file = new File([blob], `${name}.png`, { type: 'image/png' })
@@ -36,17 +35,32 @@ async function save(drawing: Drawing): Promise<void> {
   setTimeout(() => URL.revokeObjectURL(link.href), 10_000)
 }
 
+/** Previews still to paint. A few per frame, so opening a long game's gallery does not freeze the page. */
+const waiting: (() => void)[] = []
+/** How much of a frame the previews may take. */
+const FRAME_SHARE_MS = 8
+let frame = 0
+function paintWaiting(): void {
+  const end = performance.now() + FRAME_SHARE_MS
+  // At least one each frame, however long it takes.
+  do {
+    waiting.shift()?.()
+  } while (waiting.length > 0 && performance.now() < end)
+  frame = waiting.length > 0 ? requestAnimationFrame(paintWaiting) : 0
+}
+/** Returns how to take the job back, for a preview that is gone before its turn comes. */
+function whenFree(job: () => void): () => void {
+  waiting.push(job)
+  frame ||= requestAnimationFrame(paintWaiting)
+  return () => {
+    const at = waiting.indexOf(job)
+    if (at >= 0) waiting.splice(at, 1)
+  }
+}
+
 function Picture({ drawing }: { drawing: Drawing }): JSX.Element {
   const small = useRef<HTMLCanvasElement>(null)
-  useEffect(() => {
-    // One per frame, so opening a long game's gallery does not freeze the page.
-    const frame = requestAnimationFrame(() => {
-      const context = small.current!.getContext('2d')!
-      context.imageSmoothingQuality = 'high'
-      context.drawImage(paint(drawing), 0, 0, WIDTH / 2, HEIGHT / 2)
-    })
-    return () => cancelAnimationFrame(frame)
-  }, [drawing])
+  useEffect(() => whenFree(() => small.current!.getContext('2d')!.putImageData(paint(drawing).half(), 0, 0)), [drawing])
   return (
     <li>
       <canvas ref={small} width={WIDTH / 2} height={HEIGHT / 2} aria-label={`${drawing.word}, drawn by ${drawing.artist}`} />
